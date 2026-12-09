@@ -2072,6 +2072,16 @@
 
             <!-- Right: Quick Admin Controls -->
             <div id="admin-controls" class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex items-center gap-1.5 bg-wood-medium border border-terracotta-light/40 px-2.5 py-1 rounded-lg" title="Elige qué temporada verán los huéspedes apenas entren a la página">
+                    <i class="fa-solid fa-calendar-check text-terracotta-light text-xs"></i>
+                    <span class="text-[11px] font-bold text-parchment/90 whitespace-nowrap">Inicio:</span>
+                    <select id="admin-default-season-select" onchange="setDefaultStartupSeason(this.value)" class="bg-wood text-terracotta-light font-bold text-xs px-2 py-0.5 rounded border border-terracotta-light/30 focus:outline-none cursor-pointer">
+                        <option value="Alta" selected>T. Alta</option>
+                        <option value="Media">T. Media</option>
+                        <option value="Baja">T. Baja</option>
+                        <option value="Auto">Automática</option>
+                    </select>
+                </div>
                 <button type="button" onclick="openControlMaestroModal()" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition shadow cursor-pointer" title="Vincular con Hoja POSADA de Control Maestro ($ USD)">
                     <i class="fa-solid fa-table"></i> 📊 Control Maestro (Hoja POSADA)
                 </button>
@@ -2247,7 +2257,7 @@
             <div class="flex flex-wrap items-center justify-center lg:justify-start gap-3 text-xs sm:text-sm">
                 <span class="inline-flex items-center gap-2 bg-forest text-parchment font-bold px-3.5 py-1.5 rounded-full shadow-sm">
                     <i class="fa-solid fa-calendar-day text-terracotta-light"></i>
-                    <span>Temporada Activa: <strong id="live-season-label" class="underline">Media</strong></span>
+                    <span>Temporada Activa: <strong id="live-season-label" class="underline">Alta</strong></span>
                 </span>
                 <span class="inline-flex items-center gap-2 bg-white text-wood font-semibold px-3.5 py-1.5 rounded-full border border-wood/10">
                     <i class="fa-solid fa-dollar-sign text-terracotta"></i>
@@ -2262,8 +2272,8 @@
             <div class="flex flex-wrap items-center justify-center gap-2.5">
                 <div class="inline-flex items-center bg-white rounded-xl p-1 border border-wood/15 text-xs font-bold">
                     <button type="button" onclick="setGuestSeasonView('Baja')" id="btn-season-Baja" class="px-3 py-1.5 rounded-lg transition text-wood/70 hover:text-wood cursor-pointer">T. Baja</button>
-                    <button type="button" onclick="setGuestSeasonView('Media')" id="btn-season-Media" class="px-3 py-1.5 rounded-lg transition bg-terracotta text-white shadow cursor-pointer">T. Media</button>
-                    <button type="button" onclick="setGuestSeasonView('Alta')" id="btn-season-Alta" class="px-3 py-1.5 rounded-lg transition text-wood/70 hover:text-wood cursor-pointer">T. Alta</button>
+                    <button type="button" onclick="setGuestSeasonView('Media')" id="btn-season-Media" class="px-3 py-1.5 rounded-lg transition text-wood/70 hover:text-wood cursor-pointer">T. Media</button>
+                    <button type="button" onclick="setGuestSeasonView('Alta')" id="btn-season-Alta" class="px-3 py-1.5 rounded-lg transition bg-terracotta text-white shadow cursor-pointer">T. Alta</button>
                 </div>
 
                 <button type="button" onclick="openSeasonCalendarModal()" class="text-xs font-bold text-forest hover:text-terracotta underline flex items-center gap-1 px-2 py-1.5 cursor-pointer">
@@ -3106,8 +3116,8 @@
                     <div>
                         <label class="text-[11px] text-wood/60 font-bold uppercase block">Modo de Temporada Activa (Hoja POSADA)</label>
                         <select id="cm-season-select" onchange="updateMasterParamsFromInputs()" class="mt-1 w-full font-bold text-sm text-terracotta bg-parchment/70 px-3 py-2 rounded-xl border border-wood/20">
-                            <option value="Media">Temporada Media (Por defecto en Hoja POSADA)</option>
-                            <option value="Alta">Temporada Alta</option>
+                            <option value="Alta" selected>Temporada Alta (Predeterminada al inicio)</option>
+                            <option value="Media">Temporada Media</option>
                             <option value="Baja">Temporada Baja</option>
                             <option value="Auto">Automática según Calendario (15 lapsos del año)</option>
                         </select>
@@ -3247,110 +3257,82 @@
                 <table class="w-full text-left border-collapse text-xs sm:text-sm">
                     <thead>
                         <tr class="bg-forest text-parchment">
-                            <th class="p-3 font-bold">Mes</th>
                             <th class="p-3 font-bold">Lapso de Tiempo</th>
                             <th class="p-3 font-bold text-right">Temporada</th>
                         </tr>
                     </thead>
                     <tbody id="season-calendar-tbody" class="divide-y divide-wood/10"><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Enero</td>
-                    <td class="p-3 text-wood/80">01 al 06 de Enero</td>
-                    <td class="p-3 text-right">
-                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-terracotta text-white">Alta</span>
-                    </td>
-                </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Enero</td>
-                    <td class="p-3 text-wood/80">07 al 31 de Enero</td>
-                    <td class="p-3 text-right">
-                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-forest/15 text-forest">Baja</span>
-                    </td>
-                </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Febrero</td>
-                    <td class="p-3 text-wood/80">4 días de Carnaval</td>
-                    <td class="p-3 text-right">
-                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-terracotta text-white">Alta</span>
-                    </td>
-                </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Febrero</td>
-                    <td class="p-3 text-wood/80">Resto de Febrero</td>
-                    <td class="p-3 text-right">
-                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-forest/15 text-forest">Baja</span>
-                    </td>
-                </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Marzo / Abril</td>
-                    <td class="p-3 text-wood/80">Semana Santa (7 días)</td>
-                    <td class="p-3 text-right">
-                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-terracotta text-white">Alta</span>
-                    </td>
-                </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Marzo / Abril</td>
-                    <td class="p-3 text-wood/80">Resto de Marzo y Abril</td>
-                    <td class="p-3 text-right">
-                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-forest/15 text-forest">Baja</span>
-                    </td>
-                </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Mayo</td>
-                    <td class="p-3 text-wood/80">01 al 31 de Mayo</td>
-                    <td class="p-3 text-right">
-                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-forest/15 text-forest">Baja</span>
-                    </td>
-                </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Junio</td>
-                    <td class="p-3 text-wood/80">01 al 30 de Junio</td>
-                    <td class="p-3 text-right">
-                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-forest/15 text-forest">Baja</span>
-                    </td>
-                </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Julio</td>
-                    <td class="p-3 text-wood/80">01 al 15 de Julio</td>
-                    <td class="p-3 text-right">
-                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-forest/15 text-forest">Baja</span>
-                    </td>
-                </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Julio</td>
-                    <td class="p-3 text-wood/80">16 al 31 de Julio</td>
+                    <td class="p-3 font-bold text-wood">01 al 10 de Enero</td>
                     <td class="p-3 text-right">
                         <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-wood">Media</span>
                     </td>
                 </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Agosto</td>
-                    <td class="p-3 text-wood/80">01 al 31 de Agosto</td>
+                    <td class="p-3 font-bold text-wood">11 al 31 de Enero</td>
+                    <td class="p-3 text-right">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-forest/15 text-forest">Baja</span>
+                    </td>
+                </tr><tr class="hover:bg-parchment/60">
+                    <td class="p-3 font-bold text-wood">01 al 15 de Febrero</td>
                     <td class="p-3 text-right">
                         <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-terracotta text-white">Alta</span>
                     </td>
                 </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Septiembre</td>
-                    <td class="p-3 text-wood/80">01 al 15 de Septiembre</td>
+                    <td class="p-3 font-bold text-wood">16 al 28 de Febrero</td>
+                    <td class="p-3 text-right">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-terracotta text-white">Alta</span>
+                    </td>
+                </tr><tr class="hover:bg-parchment/60">
+                    <td class="p-3 font-bold text-wood">01 al 20 de Marzo</td>
                     <td class="p-3 text-right">
                         <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-wood">Media</span>
                     </td>
                 </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Septiembre</td>
-                    <td class="p-3 text-wood/80">16 al 30 de Septiembre</td>
+                    <td class="p-3 font-bold text-wood">21 de Marzo al 05 de Abril</td>
+                    <td class="p-3 text-right">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-terracotta text-white">Alta</span>
+                    </td>
+                </tr><tr class="hover:bg-parchment/60">
+                    <td class="p-3 font-bold text-wood">06 de Abril al 31 de Mayo</td>
                     <td class="p-3 text-right">
                         <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-forest/15 text-forest">Baja</span>
                     </td>
                 </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Octubre</td>
-                    <td class="p-3 text-wood/80">01 al 31 de Octubre</td>
+                    <td class="p-3 font-bold text-wood">01 al 30 de Junio</td>
                     <td class="p-3 text-right">
                         <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-forest/15 text-forest">Baja</span>
                     </td>
                 </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Noviembre</td>
-                    <td class="p-3 text-wood/80">01 al 30 de Noviembre</td>
+                    <td class="p-3 font-bold text-wood">01 al 20 de Julio</td>
                     <td class="p-3 text-right">
                         <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-wood">Media</span>
                     </td>
                 </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Diciembre</td>
-                    <td class="p-3 text-wood/80">01 al 14 de Diciembre</td>
+                    <td class="p-3 font-bold text-wood">21 de Julio al 25 de Agosto</td>
+                    <td class="p-3 text-right">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-terracotta text-white">Alta</span>
+                    </td>
+                </tr><tr class="hover:bg-parchment/60">
+                    <td class="p-3 font-bold text-wood">26 de Agosto al 15 de Septiembre</td>
                     <td class="p-3 text-right">
                         <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-wood">Media</span>
                     </td>
                 </tr><tr class="hover:bg-parchment/60">
-                    <td class="p-3 font-bold text-wood">Diciembre</td>
-                    <td class="p-3 text-wood/80">15 al 31 de Diciembre</td>
+                    <td class="p-3 font-bold text-wood">16 de Septiembre al 31 de Octubre</td>
+                    <td class="p-3 text-right">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-forest/15 text-forest">Baja</span>
+                    </td>
+                </tr><tr class="hover:bg-parchment/60">
+                    <td class="p-3 font-bold text-wood">01 al 20 de Noviembre</td>
+                    <td class="p-3 text-right">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-wood">Media</span>
+                    </td>
+                </tr><tr class="hover:bg-parchment/60">
+                    <td class="p-3 font-bold text-wood">21 de Noviembre al 06 de Diciembre</td>
+                    <td class="p-3 text-right">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-wood">Media</span>
+                    </td>
+                </tr><tr class="hover:bg-parchment/60">
+                    <td class="p-3 font-bold text-wood">07 al 31 de Diciembre</td>
                     <td class="p-3 text-right">
                         <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-terracotta text-white">Alta</span>
                     </td>
@@ -3468,6 +3450,16 @@
                     <label class="block font-bold text-wood mb-1">Número de WhatsApp para Reservas (con código de país)</label>
                     <input type="text" id="setting-whatsapp" required="" placeholder="Ej. 584147458920" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-wood/20 font-bold">
                     <p class="text-xs text-wood/60 mt-1">Escribe solo números, incluyendo el código de Venezuela (58).</p>
+                </div>
+                <div>
+                    <label for="setting-default-season" class="block font-bold text-wood mb-1">Temporada predeterminada al entrar a la página</label>
+                    <select id="setting-default-season" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-wood/20 font-bold text-terracotta">
+                        <option value="Alta">Temporada Alta</option>
+                        <option value="Media">Temporada Media</option>
+                        <option value="Baja">Temporada Baja</option>
+                        <option value="Auto">Automática según Calendario</option>
+                    </select>
+                    <p class="text-xs text-wood/60 mt-1">Define qué tarifa se mostrará seleccionada apenas cargue el sitio.</p>
                 </div>
                 <div class="flex items-center gap-3 pt-2">
                     <input type="checkbox" id="setting-show-promo" class="w-5 h-5 accent-terracotta rounded">
@@ -3739,26 +3731,24 @@
 
         // Default Embedded Control Maestro (Hoja POSADA - USD)
         const EMBEDDED_CONTROL_MAESTRO_POSADA_CSV = `Posada Casa del Frío,,,,,,Fecha Actual,Temporada Actual
-,,,,,,2026-11-14,Media
+,,,,,,2026-11-14,Alta
 Calendario de Temporadas,,,,,,,
-Mes,Lapso de Tiempo,Índice de Interés Relativo (0-100),Temporada,,,,
-Enero,01 al 06 de Enero,95,Alta,,,,
-,07 al 31 de Enero,30,Baja,,,,
-Febrero,4 días de Carnaval,90,Alta,,,,
-,Resto de Febrero,35,Baja,,,,
-Marzo / Abril,Semana Santa (7 días),100,Alta,,,,,
-,Resto de Marzo y Abril,35,Baja,PRECIO POR NOCHE USD,,,,
-Mayo,01 al 31 de Mayo,20,Baja,Habitaciones,Pax,Temporada Alta,Temporada Media,Temporada Baja,Monto Actual,Persona Unica (1PAX) (45%),Express (2PAX 3H) (60%)
-Junio,01 al 30 de Junio,25,Baja,El Atico,3,35,28,22,28,15.40,11.20
-Julio,01 al 15 de Julio,45,Baja,Apartamento Estudio Frontal,5,40,38,35,38,n/a,n/a
-,16 al 31 de Julio,75,Media,Apartamento Estudio Trasero,4,45,46,38,46,n/a,n/a
-Agosto,01 al 31 de Agosto,95,Alta,,,,,
-Septiembre,01 al 15 de Septiembre,65,Media,Porcentaje para confirmar la reserva,,,,
-,16 al 30 de Septiembre,30,Baja,30%,,,,
-Octubre,01 al 31 de Octubre,25,Baja,,,,,
-Noviembre,01 al 30 de Noviembre,40,Media,,,,,
-Diciembre,01 al 14 de Diciembre,60,Media,,,,,
-,15 al 31 de Diciembre,100,Alta,,,,,`;
+Lapso de Tiempo,Temporada,,,,,,
+01 al 10 de Enero,Media,,,,,,
+11 al 31 de Enero,Baja,,,,,,
+01 al 15 de Febrero,Alta,,,,,,
+16 al 28 de Febrero,Alta,,,,,,
+01 al 20 de Marzo,Media,,,,,,
+21 de Marzo al 05 de Abril,Alta,,,PRECIO POR NOCHE USD,,,,
+06 de Abril al 31 de Mayo,Baja,,,Habitaciones,Pax,Temporada Alta,Temporada Media,Temporada Baja,Monto Actual,Persona Unica (1PAX) (45%),Express (2PAX 3H) (60%)
+01 al 30 de Junio,Baja,,,El Atico,3,35,28,22,28,15.40,11.20
+01 al 20 de Julio,Media,,,Apartamento Estudio Frontal,5,40,38,35,38,n/a,n/a
+21 de Julio al 25 de Agosto,Alta,,,Apartamento Estudio Trasero,4,45,46,38,46,n/a,n/a
+26 de Agosto al 15 de Septiembre,Media,,,,,,,
+16 de Septiembre al 31 de Octubre,Baja,,,Porcentaje para confirmar la reserva,,,,
+01 al 20 de Noviembre,Media,,,30%,,,,
+21 de Noviembre al 06 de Diciembre,Media,,,,,,,
+07 al 31 de Diciembre,Alta,,,,,,,`;
 
         const ROOM_ENRICHMENT_PRESETS = {
             'El Atico': {
@@ -3840,7 +3830,7 @@ Diciembre,01 al 14 de Diciembre,60,Media,,,,,
             const matrix = lines.map(parseCSVRow);
 
             let currentDate = '2026-11-14';
-            let activeSeason = 'Media';
+            let activeSeason = 'Alta';
             let depositPercent = 30;
             const seasonCalendar = [];
             const usdRooms = [];
@@ -3861,22 +3851,18 @@ Diciembre,01 al 14 de Diciembre,60,Media,,,,,
                 }
             }
 
-            let lastMonth = '';
             for (let r = 0; r < matrix.length; r++) {
                 const row = matrix[r];
-                if (row[0] && row[0].toLowerCase() === 'mes') {
+                const spanCol = row.findIndex(c => c && c.toLowerCase().includes('lapso de tiempo'));
+                const seasonCol = row.findIndex(c => c && c.toLowerCase() === 'temporada');
+                if (spanCol !== -1 && seasonCol !== -1) {
                     for (let k = r + 1; k < matrix.length; k++) {
                         const cRow = matrix[k];
-                        const m = cRow[0] || lastMonth;
-                        const lapso = cRow[1];
-                        const idxVal = cRow[2];
-                        const temp = cRow[3];
+                        const lapso = cRow[spanCol];
+                        const temp = cRow[seasonCol];
                         if (lapso && temp && ['Alta', 'Media', 'Baja'].includes(temp)) {
-                            if (cRow[0]) lastMonth = cRow[0];
                             seasonCalendar.push({
-                                month: m,
                                 span: lapso,
-                                interest: idxVal || '',
                                 season: temp
                             });
                         }
@@ -3949,16 +3935,21 @@ Diciembre,01 al 14 de Diciembre,60,Media,,,,,
         function detectSeasonFromDate(dateObj = new Date()) {
             const month = dateObj.getMonth() + 1;
             const day = dateObj.getDate();
-            if (month === 1) return day <= 6 ? 'Alta' : 'Baja';
-            if (month === 2) return (day >= 14 && day <= 18) ? 'Alta' : 'Baja';
-            if (month === 3 || month === 4) return 'Baja';
-            if (month === 5 || month === 6) return 'Baja';
-            if (month === 7) return day <= 15 ? 'Baja' : 'Media';
-            if (month === 8) return 'Alta';
-            if (month === 9) return day <= 15 ? 'Media' : 'Baja';
-            if (month === 10) return 'Baja';
-            if (month === 11) return 'Media';
-            if (month === 12) return day <= 14 ? 'Media' : 'Alta';
+            const md = month * 100 + day;
+            if (md >= 101 && md <= 110) return 'Media';
+            if (md >= 111 && md <= 131) return 'Baja';
+            if (md >= 201 && md <= 229) return 'Alta';
+            if (md >= 301 && md <= 320) return 'Media';
+            if (md >= 321 && md <= 405) return 'Alta';
+            if (md >= 406 && md <= 531) return 'Baja';
+            if (md >= 601 && md <= 630) return 'Baja';
+            if (md >= 701 && md <= 720) return 'Media';
+            if (md >= 721 && md <= 825) return 'Alta';
+            if (md >= 826 && md <= 915) return 'Media';
+            if (md >= 916 && md <= 1031) return 'Baja';
+            if (md >= 1101 && md <= 1120) return 'Media';
+            if (md >= 1121 && md <= 1206) return 'Media';
+            if (md >= 1207 && md <= 1231) return 'Alta';
             return 'Media';
         }
 
@@ -3972,110 +3963,69 @@ Diciembre,01 al 14 de Diciembre,60,Media,,,,,
     "lastSyncTimestamp": "Sincronizado desde Hoja POSADA Original (11:53 p. m.)",
     "masterParams": {
         "currentDate": "2026-11-14",
-        "activeSeason": "Media",
-        "depositPercent": 30
+        "activeSeason": "Alta",
+        "depositPercent": 30,
+        "defaultSeasonVersion": 2
     },
     "seasonCalendar": [
         {
-            "month": "Enero",
-            "span": "01 al 06 de Enero",
-            "interest": "95",
+            "span": "01 al 10 de Enero",
+            "season": "Media"
+        },
+        {
+            "span": "11 al 31 de Enero",
+            "season": "Baja"
+        },
+        {
+            "span": "01 al 15 de Febrero",
             "season": "Alta"
         },
         {
-            "month": "Enero",
-            "span": "07 al 31 de Enero",
-            "interest": "30",
-            "season": "Baja"
-        },
-        {
-            "month": "Febrero",
-            "span": "4 días de Carnaval",
-            "interest": "90",
+            "span": "16 al 28 de Febrero",
             "season": "Alta"
         },
         {
-            "month": "Febrero",
-            "span": "Resto de Febrero",
-            "interest": "35",
-            "season": "Baja"
+            "span": "01 al 20 de Marzo",
+            "season": "Media"
         },
         {
-            "month": "Marzo / Abril",
-            "span": "Semana Santa (7 días)",
-            "interest": "100",
+            "span": "21 de Marzo al 05 de Abril",
             "season": "Alta"
         },
         {
-            "month": "Marzo / Abril",
-            "span": "Resto de Marzo y Abril",
-            "interest": "35",
+            "span": "06 de Abril al 31 de Mayo",
             "season": "Baja"
         },
         {
-            "month": "Mayo",
-            "span": "01 al 31 de Mayo",
-            "interest": "20",
-            "season": "Baja"
-        },
-        {
-            "month": "Junio",
             "span": "01 al 30 de Junio",
-            "interest": "25",
             "season": "Baja"
         },
         {
-            "month": "Julio",
-            "span": "01 al 15 de Julio",
-            "interest": "45",
-            "season": "Baja"
-        },
-        {
-            "month": "Julio",
-            "span": "16 al 31 de Julio",
-            "interest": "75",
+            "span": "01 al 20 de Julio",
             "season": "Media"
         },
         {
-            "month": "Agosto",
-            "span": "01 al 31 de Agosto",
-            "interest": "95",
+            "span": "21 de Julio al 25 de Agosto",
             "season": "Alta"
         },
         {
-            "month": "Septiembre",
-            "span": "01 al 15 de Septiembre",
-            "interest": "65",
+            "span": "26 de Agosto al 15 de Septiembre",
             "season": "Media"
         },
         {
-            "month": "Septiembre",
-            "span": "16 al 30 de Septiembre",
-            "interest": "30",
+            "span": "16 de Septiembre al 31 de Octubre",
             "season": "Baja"
         },
         {
-            "month": "Octubre",
-            "span": "01 al 31 de Octubre",
-            "interest": "25",
-            "season": "Baja"
-        },
-        {
-            "month": "Noviembre",
-            "span": "01 al 30 de Noviembre",
-            "interest": "40",
+            "span": "01 al 20 de Noviembre",
             "season": "Media"
         },
         {
-            "month": "Diciembre",
-            "span": "01 al 14 de Diciembre",
-            "interest": "60",
+            "span": "21 de Noviembre al 06 de Diciembre",
             "season": "Media"
         },
         {
-            "month": "Diciembre",
-            "span": "15 al 31 de Diciembre",
-            "interest": "100",
+            "span": "07 al 31 de Diciembre",
             "season": "Alta"
         }
     ],
@@ -4271,7 +4221,7 @@ Diciembre,01 al 14 de Diciembre,60,Media,,,,,
 
         function getEffectiveSeason() {
             if (guestSelectedSeason) return guestSelectedSeason;
-            const configured = (appState.masterParams && appState.masterParams.activeSeason) || 'Media';
+            const configured = (appState.masterParams && appState.masterParams.activeSeason) || 'Alta';
             if (configured === 'Auto') return detectSeasonFromDate(new Date());
             return configured;
         }
@@ -4327,10 +4277,21 @@ Diciembre,01 al 14 de Diciembre,60,Media,,,,,
             if (saved) {
                 try {
                     const parsed = JSON.parse(saved);
+                    const hasLegacyCalendar = Array.isArray(parsed.seasonCalendar) && parsed.seasonCalendar.some(r => 'interest' in r || 'month' in r);
+                    const needsSeasonDefaultUpgrade = !(parsed.masterParams && parsed.masterParams.defaultSeasonVersion >= 2);
+                    const mergedMasterParams = {
+                        ...defaultData.masterParams,
+                        ...(parsed.masterParams || {})
+                    };
+                    if (needsSeasonDefaultUpgrade) {
+                        mergedMasterParams.activeSeason = defaultData.masterParams.activeSeason;
+                        mergedMasterParams.defaultSeasonVersion = 2;
+                    }
                     appState = {
                         ...defaultData,
                         ...parsed,
-                        masterParams: { ...defaultData.masterParams, ...(parsed.masterParams || {}) }
+                        seasonCalendar: hasLegacyCalendar ? defaultData.seasonCalendar : (parsed.seasonCalendar || defaultData.seasonCalendar),
+                        masterParams: mergedMasterParams
                     };
                 } catch (e) {
                     console.error('Error cargando datos guardados:', e);
@@ -4378,6 +4339,10 @@ Diciembre,01 al 14 de Diciembre,60,Media,,,,,
             const depositPct = Number(appState.masterParams.depositPercent || 30);
 
             document.getElementById('live-season-label').textContent = activeSeason;
+            const adminSeasonSelect = document.getElementById('admin-default-season-select');
+            if (adminSeasonSelect) {
+                adminSeasonSelect.value = (appState.masterParams && appState.masterParams.activeSeason) || 'Alta';
+            }
             document.getElementById('live-deposit-label').textContent = `${depositPct}%`;
 
             ['Baja', 'Media', 'Alta'].forEach(s => {
@@ -4407,6 +4372,27 @@ Diciembre,01 al 14 de Diciembre,60,Media,,,,,
         function setGuestSeasonView(season) {
             guestSelectedSeason = season;
             applyStateToDOM();
+        }
+
+        function setDefaultStartupSeason(season) {
+            appState.masterParams.activeSeason = season || 'Alta';
+            appState.masterParams.defaultSeasonVersion = 2;
+            guestSelectedSeason = null;
+            const cmSelect = document.getElementById('cm-season-select');
+            if (cmSelect) cmSelect.value = appState.masterParams.activeSeason;
+            const settingsSelect = document.getElementById('setting-default-season');
+            if (settingsSelect) settingsSelect.value = appState.masterParams.activeSeason;
+            const adminSelect = document.getElementById('admin-default-season-select');
+            if (adminSelect) adminSelect.value = appState.masterParams.activeSeason;
+            applyStateToDOM();
+            saveAllChanges(false);
+            const labelMap = {
+                Alta: 'Temporada Alta',
+                Media: 'Temporada Media',
+                Baja: 'Temporada Baja',
+                Auto: 'Automática según Calendario'
+            };
+            showToast(`✅ Temporada al inicio cambiada a: ${labelMap[appState.masterParams.activeSeason] || appState.masterParams.activeSeason}`);
         }
 
         function renderRooms() {
@@ -4607,8 +4593,7 @@ Diciembre,01 al 14 de Diciembre,60,Media,,,,,
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-parchment/60';
                 tr.innerHTML = `
-                    <td class="p-3 font-bold text-wood">${row.month}</td>
-                    <td class="p-3 text-wood/80">${row.span}</td>
+                    <td class="p-3 font-bold text-wood">${row.span}</td>
                     <td class="p-3 text-right">
                         <span class="px-2.5 py-1 rounded-full text-xs font-bold ${badgeClass}">${row.season}</span>
                     </td>
@@ -4730,7 +4715,7 @@ Diciembre,01 al 14 de Diciembre,60,Media,,,,,
         // CONTROL MAESTRO (HOJA POSADA - USD) MODAL LOGIC
         // ==========================================
         function openControlMaestroModal() {
-            document.getElementById('cm-season-select').value = appState.masterParams.activeSeason || 'Media';
+            document.getElementById('cm-season-select').value = appState.masterParams.activeSeason || 'Alta';
             document.getElementById('cm-deposit-input').value = appState.masterParams.depositPercent || 30;
             const gUrlInput = document.getElementById('cm-gsheet-url');
             if (gUrlInput) gUrlInput.value = appState.googleSheetUrl || '';
@@ -4800,7 +4785,8 @@ Diciembre,01 al 14 de Diciembre,60,Media,,,,,
         function updateMasterParamsFromInputs() {
             const seasonVal = document.getElementById('cm-season-select').value;
             const depositVal = parseFloat(document.getElementById('cm-deposit-input').value);
-            appState.masterParams.activeSeason = seasonVal || 'Media';
+            appState.masterParams.activeSeason = seasonVal || 'Alta';
+            appState.masterParams.defaultSeasonVersion = 2;
             if (!isNaN(depositVal) && depositVal > 0 && depositVal <= 100) {
                 appState.masterParams.depositPercent = depositVal;
             }
@@ -5189,6 +5175,8 @@ Diciembre,01 al 14 de Diciembre,60,Media,,,,,
         function openSettingsModal() {
             document.getElementById('setting-whatsapp').value = appState.whatsappNumber;
             document.getElementById('setting-show-promo').checked = appState.showPromo;
+            const seasonSel = document.getElementById('setting-default-season');
+            if (seasonSel) seasonSel.value = (appState.masterParams && appState.masterParams.activeSeason) || 'Alta';
             document.getElementById('settings-modal').classList.remove('hidden');
         }
         function closeSettingsModal() {
@@ -5199,6 +5187,12 @@ Diciembre,01 al 14 de Diciembre,60,Media,,,,,
             const cleanedPhone = document.getElementById('setting-whatsapp').value.replace(/\D/g, '');
             if (cleanedPhone) appState.whatsappNumber = cleanedPhone;
             appState.showPromo = document.getElementById('setting-show-promo').checked;
+            const seasonSel = document.getElementById('setting-default-season');
+            if (seasonSel && seasonSel.value) {
+                appState.masterParams.activeSeason = seasonSel.value;
+                appState.masterParams.defaultSeasonVersion = 2;
+                guestSelectedSeason = null;
+            }
             applyStateToDOM();
             closeSettingsModal();
             saveAllChanges(true);
