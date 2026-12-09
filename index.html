@@ -1,1814 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" class="scroll-smooth"><head><base href="https://1002925138-atari-embeds.googleusercontent.com/embeds/928209f300890cc864ba5f6dbbfbf517/inner-frame-minified.html?jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.en.smUXTMp7CeY.O%2Fd%3D1%2Frs%3DAHpOoo_-UMASGI-dbLvJPxfO6N46l3l46A%2Fm%3D__features__" target="_blank">
-      <script>
-        (function() {
-          if (window.__atariInitRender) {
-            window.__atariInitRender(false);
-            return;
-          }
-          var isLiquid = false;
-          var guardsInstalled = false;
-          var LOCAL_DOWNLOAD_URL_RE = /^(?:blob|data):/i;
-          var PROTOCOL_RELATIVE_RE = /^[\/\\]{2}/;
-          var FORBIDDEN_TAG_RE = /^(?:iframe|frame|object|embed)$/i;
-          var XLINK_NS = 'http://www.w3.org/1999/xlink';
-          var origPreventDefault = Event.prototype.preventDefault;
-          var origStopPropagation = Event.prototype.stopPropagation;
-          var origStopImmediatePropagation =
-              Event.prototype.stopImmediatePropagation;
-          var origAddEventListener = EventTarget.prototype.addEventListener;
-          var origRemoveEventListener =
-              EventTarget.prototype.removeEventListener;
-          var origWindowStop = window.stop ? window.stop.bind(window) : null;
-          var origElementRemove = Element.prototype.remove;
-          var origGetAttribute = Element.prototype.getAttribute;
-          var origGetAttributeNS = Element.prototype.getAttributeNS;
-          var origHasAttribute = Element.prototype.hasAttribute;
-          var origHasAttributeNS = Element.prototype.hasAttributeNS;
-          var origSetAttribute = Element.prototype.setAttribute;
-          var origSetAttributeNS = Element.prototype.setAttributeNS;
-          var origSetAttributeNode = Element.prototype.setAttributeNode;
-          var origSetAttributeNodeNS = Element.prototype.setAttributeNodeNS;
-          var origRemoveAttribute = Element.prototype.removeAttribute;
-          var origRemoveAttributeNS = Element.prototype.removeAttributeNS;
-          var origComposedPath = Event.prototype.composedPath;
-          var origCreateElement = Document.prototype.createElement;
-          var origCreateElementNS = Document.prototype.createElementNS;
-          var validatingEvents =
-              typeof WeakSet !== 'undefined' ? new WeakSet() : null;
-          var activeDeferredListeners = null;
-          var inProgrammaticClick = 0;
-
-          function isLinkElement(el) {
-            var tag = el && el.tagName && el.tagName.toLowerCase();
-            return tag === 'a' || tag === 'area';
-          }
-
-          function hasLinkHref(link) {
-            return origHasAttribute.call(link, 'href') ||
-                origHasAttributeNS.call(link, XLINK_NS, 'href');
-          }
-
-          // Returns the href of an HTML or SVG link, which may only have the
-          // legacy xlink:href attribute.
-          function getLinkHref(link) {
-            return origGetAttribute.call(link, 'href') ||
-                origGetAttributeNS.call(link, XLINK_NS, 'href');
-          }
-
-          function removeLinkHref(link) {
-            origRemoveAttribute.call(link, 'href');
-            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
-          }
-
-          // Returns whether the link downloads a file that the app created,
-          // which doesn't send data to other sites.
-          function isLocalDownloadLink(link, href) {
-            return origHasAttribute.call(link, 'download') &&
-                LOCAL_DOWNLOAD_URL_RE.test(href);
-          }
-
-          function isRefreshValue(val) {
-            return String(val || '').trim().toLowerCase() === 'refresh';
-          }
-
-          function purgeMetaRefresh(root) {
-            if (!root || !root.querySelectorAll) return;
-            var metas = root.querySelectorAll('meta[http-equiv]');
-            for (var i = 0; i < metas.length; i++) {
-              if (isRefreshValue(
-                  origGetAttribute.call(metas[i], 'http-equiv'))) {
-                origElementRemove.call(metas[i]);
-              }
-            }
-            var frames = root.querySelectorAll('iframe, frame, object, embed');
-            for (var j = 0; j < frames.length; j++) {
-              origElementRemove.call(frames[j]);
-            }
-          }
-
-          function getParentOrHost(node) {
-            if (!node) return null;
-            if (node.parentElement) return node.parentElement;
-            var parent = node.parentNode;
-            return parent && parent.host ? parent.host : null;
-          }
-
-          function findLinkFromNode(startNode, requireHref) {
-            var el = startNode;
-            while (el && el !== document) {
-              if (isLinkElement(el) && (!requireHref || hasLinkHref(el))) {
-                return el;
-              }
-              el = getParentOrHost(el);
-            }
-            return null;
-          }
-
-          function findLinkFromEvent(e) {
-            if (origComposedPath) {
-              try {
-                var path = origComposedPath.call(e);
-                for (var i = 0; i < path.length; i++) {
-                  var node = path[i];
-                  if (isLinkElement(node) && hasLinkHref(node)) {
-                    return node;
-                  }
-                }
-              } catch (err) {}
-            }
-            return findLinkFromNode(e.target, true);
-          }
-
-          // Keeps the app from opening popups, navigating its frame, and
-          // adding meta refresh tags. document.open() keeps the window, its
-          // prototypes, and the document, so these are installed once per
-          // frame rather than on every render.
-          function installNavigationGuards() {
-            try {
-              Object.defineProperty(window, 'open', {
-                value: function() {
-                  return null;
-                },
-                writable: false,
-                configurable: false
-              });
-            } catch (err) {
-              window.open = function() {
-                return null;
-              };
-            }
-            if (window.navigation && window.navigation.addEventListener) {
-              origAddEventListener.call(
-                  window.navigation, 'navigate', function(e) {
-                    if (!e.cancelable || e.destination.sameDocument) return;
-                    if (e.downloadRequest !== null &&
-                        LOCAL_DOWNLOAD_URL_RE.test(e.destination.url)) {
-                      return;
-                    }
-                    origPreventDefault.call(e);
-                  }, true);
-            }
-            var iframeWinDesc = typeof HTMLIFrameElement !== 'undefined' &&
-                Object.getOwnPropertyDescriptor(
-                    HTMLIFrameElement.prototype, 'contentWindow');
-            if (iframeWinDesc && iframeWinDesc.get) {
-              Object.defineProperty(
-                  HTMLIFrameElement.prototype, 'contentWindow', {
-                    get: function() {
-                      return null;
-                    },
-                    configurable: false,
-                    enumerable: true
-                  });
-            }
-            var iframeDocDesc = typeof HTMLIFrameElement !== 'undefined' &&
-                Object.getOwnPropertyDescriptor(
-                    HTMLIFrameElement.prototype, 'contentDocument');
-            if (iframeDocDesc && iframeDocDesc.get) {
-              Object.defineProperty(
-                  HTMLIFrameElement.prototype, 'contentDocument', {
-                    get: function() {
-                      return null;
-                    },
-                    configurable: false,
-                    enumerable: true
-                  });
-            }
-            Document.prototype.createElement = function(tagName, options) {
-              if (FORBIDDEN_TAG_RE.test(String(tagName || ''))) {
-                return origCreateElement.call(this, 'div', options);
-              }
-              return origCreateElement.apply(this, arguments);
-            };
-            if (origCreateElementNS) {
-              Document.prototype.createElementNS = function(ns, qName, opts) {
-                var local = String(qName || '').split(':').pop();
-                if (FORBIDDEN_TAG_RE.test(local)) {
-                  return origCreateElement.call(this, 'div');
-                }
-                return origCreateElementNS.apply(this, arguments);
-              };
-            }
-            var origClick = HTMLElement.prototype.click;
-            HTMLElement.prototype.click = function() {
-              var link = findLinkFromNode(this, true);
-              if (link) {
-                var clickHref = (getLinkHref(link) || '').trim();
-                if (!clickHref.startsWith('#') &&
-                    !isLocalDownloadLink(link, clickHref)) {
-                  return;
-                }
-              }
-              inProgrammaticClick++;
-              try {
-                return origClick.apply(this, arguments);
-              } finally {
-                inProgrammaticClick--;
-              }
-            };
-            function isMetaRefreshAttr(el, name, value) {
-              return el && el.tagName &&
-                  el.tagName.toLowerCase() === 'meta' &&
-                  String(name || '').trim().toLowerCase() === 'http-equiv' &&
-                  isRefreshValue(value);
-            }
-            function validateIfActiveLink(el) {
-              if (!activeDeferredListeners || !isLinkElement(el) ||
-                  !hasLinkHref(el)) {
-                return;
-              }
-              var curHref = (getLinkHref(el) || '').trim();
-              if (!curHref.startsWith('#')) {
-                handleLiquidExternalLink(
-                    activeDeferredListeners.event, el, curHref,
-                    activeDeferredListeners.programmatic);
-              }
-            }
-            Element.prototype.setAttribute = function(name, value) {
-              if (isMetaRefreshAttr(this, name, value)) {
-                origElementRemove.call(this);
-                return;
-              }
-              var res = origSetAttribute.apply(this, arguments);
-              if (String(name || '').toLowerCase() === 'href') {
-                validateIfActiveLink(this);
-              }
-              return res;
-            };
-            if (origSetAttributeNS) {
-              Element.prototype.setAttributeNS = function(ns, name, value) {
-                var local = String(name || '');
-                if (local.includes(':')) local = local.split(':').pop();
-                if (isMetaRefreshAttr(this, local, value)) {
-                  origElementRemove.call(this);
-                  return;
-                }
-                var res = origSetAttributeNS.apply(this, arguments);
-                if (local.toLowerCase() === 'href') {
-                  validateIfActiveLink(this);
-                }
-                return res;
-              };
-            }
-            if (origSetAttributeNode) {
-              Element.prototype.setAttributeNode = function(attr) {
-                if (attr && isMetaRefreshAttr(this, attr.name, attr.value)) {
-                  origElementRemove.call(this);
-                  return null;
-                }
-                var res = origSetAttributeNode.apply(this, arguments);
-                if (attr && String(attr.name || '').toLowerCase() === 'href') {
-                  validateIfActiveLink(this);
-                }
-                return res;
-              };
-            }
-            if (origSetAttributeNodeNS) {
-              Element.prototype.setAttributeNodeNS = function(attr) {
-                var name = attr && (attr.localName || attr.name);
-                if (attr && isMetaRefreshAttr(this, name, attr.value)) {
-                  origElementRemove.call(this);
-                  return null;
-                }
-                var res = origSetAttributeNodeNS.apply(this, arguments);
-                if (String(name || '').toLowerCase() === 'href') {
-                  validateIfActiveLink(this);
-                }
-                return res;
-              };
-            }
-            function wrapHrefSetter(ctor) {
-              if (!ctor || !ctor.prototype) return;
-              var hrefDesc = Object.getOwnPropertyDescriptor(
-                  ctor.prototype, 'href');
-              if (hrefDesc && hrefDesc.set) {
-                Object.defineProperty(ctor.prototype, 'href', {
-                  get: hrefDesc.get,
-                  set: function(value) {
-                    hrefDesc.set.call(this, value);
-                    validateIfActiveLink(this);
-                  },
-                  configurable: true,
-                  enumerable: true
-                });
-              }
-            }
-            if (typeof HTMLAnchorElement !== 'undefined') {
-              wrapHrefSetter(HTMLAnchorElement);
-            }
-            if (typeof HTMLAreaElement !== 'undefined') {
-              wrapHrefSetter(HTMLAreaElement);
-            }
-            if (typeof HTMLMetaElement !== 'undefined') {
-              var desc = Object.getOwnPropertyDescriptor(
-                  HTMLMetaElement.prototype, 'httpEquiv');
-              if (desc && desc.set) {
-                Object.defineProperty(HTMLMetaElement.prototype, 'httpEquiv', {
-                  get: desc.get,
-                  set: function(value) {
-                    if (isRefreshValue(value)) {
-                      origElementRemove.call(this);
-                      return;
-                    }
-                    desc.set.call(this, value);
-                  },
-                  configurable: true,
-                  enumerable: true
-                });
-              }
-            }
-            Event.prototype.stopPropagation = function() {
-              if (validatingEvents && validatingEvents.has(this)) {
-                return;
-              }
-              return origStopPropagation.apply(this, arguments);
-            };
-            Event.prototype.stopImmediatePropagation = function() {
-              if (validatingEvents && validatingEvents.has(this)) {
-                return;
-              }
-              return origStopImmediatePropagation.apply(this, arguments);
-            };
-            var cancelBubbleDesc = Object.getOwnPropertyDescriptor(
-                Event.prototype, 'cancelBubble');
-            if (cancelBubbleDesc && cancelBubbleDesc.set) {
-              Object.defineProperty(Event.prototype, 'cancelBubble', {
-                get: cancelBubbleDesc.get,
-                set: function(val) {
-                  if (val && validatingEvents && validatingEvents.has(this)) {
-                    return;
-                  }
-                  cancelBubbleDesc.set.call(this, val);
-                },
-                configurable: true,
-                enumerable: true
-              });
-            }
-            function wrapAddEventListener(origFn) {
-              return function(type, listener, options) {
-                var res = origFn.apply(this, arguments);
-                if (activeDeferredListeners &&
-                    type === activeDeferredListeners.type) {
-                  origRemoveEventListener.call(
-                      window, activeDeferredListeners.type,
-                      activeDeferredListeners.fn, false);
-                  origAddEventListener.call(
-                      window, activeDeferredListeners.type,
-                      activeDeferredListeners.fn, false);
-                }
-                return res;
-              };
-            }
-            var origWinAdd = window.addEventListener || origAddEventListener;
-            EventTarget.prototype.addEventListener =
-                wrapAddEventListener(origAddEventListener);
-            if (typeof Window !== 'undefined' && Window.prototype) {
-              try {
-                Window.prototype.addEventListener =
-                    wrapAddEventListener(origWinAdd);
-              } catch (err) {}
-            }
-            try {
-              window.addEventListener = wrapAddEventListener(origWinAdd);
-            } catch (err) {}
-            function observeMutations(target) {
-              if (!target || typeof MutationObserver === 'undefined') return;
-              new MutationObserver(function(mutations) {
-                if (activeDeferredListeners) {
-                  for (var i = 0; i < mutations.length; i++) {
-                    var m = mutations[i];
-                    if (m.type === 'attributes' &&
-                        isLinkElement(m.target) &&
-                        hasLinkHref(m.target)) {
-                      var mHref = (getLinkHref(m.target) || '').trim();
-                      if (!mHref.startsWith('#')) {
-                        handleLiquidExternalLink(
-                            activeDeferredListeners.event, m.target, mHref,
-                            activeDeferredListeners.programmatic);
-                      }
-                    }
-                  }
-                }
-                purgeMetaRefresh(target);
-              }).observe(target, {
-                childList: true,
-                subtree: true,
-                attributes: true,
-                attributeFilter: ['http-equiv', 'href']
-              });
-            }
-            observeMutations(document);
-            if (Element.prototype.attachShadow) {
-              var origAttachShadow = Element.prototype.attachShadow;
-              Element.prototype.attachShadow = function() {
-                var sr = origAttachShadow.apply(this, arguments);
-                observeMutations(sr);
-                return sr;
-              };
-            }
-          }
-
-          // Returns the URL of an absolute or protocol-relative href, or null.
-          function parseAbsoluteUrl(href) {
-            var candidate =
-                PROTOCOL_RELATIVE_RE.test(href) ? 'https:' + href : href;
-            try {
-              return new URL(candidate);
-            } catch (err) {
-              return null;
-            }
-          }
-
-          // Opens the link in a new tab through the Google redirector, which
-          // warns users before they leave for another site.
-          function routeThroughRedirector(link, url) {
-            var redirectUrl = url.href;
-            if (url.origin !== 'https://www.google.com' ||
-                url.pathname !== '/url' ||
-                !url.searchParams.has('q')) {
-              redirectUrl = 'https://www.google.com/url?q=' +
-                  encodeURIComponent(url.href);
-            }
-            origSetAttribute.call(link, 'href', redirectUrl);
-            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
-            origSetAttribute.call(link, 'target', '_blank');
-            origSetAttribute.call(link, 'rel', 'noopener noreferrer');
-          }
-
-          // Lets Liquid App links open web pages only through the redirector,
-          // and blocks links with other protocols, such as javascript:.
-          // Context menu events rewrite or remove the link attribute so that
-          // "Open link in new tab" also goes through the redirector or is
-          // disabled.
-          function handleLiquidExternalLink(e, link, href, programmatic) {
-            if (isLocalDownloadLink(link, href)) return;
-            if (programmatic || inProgrammaticClick > 0) {
-              removeLinkHref(link);
-              origPreventDefault.call(e);
-              origStopPropagation.call(e);
-              return;
-            }
-            var url = parseAbsoluteUrl(href);
-            var protocol = url ? url.protocol : '';
-            if (protocol === 'http:' || protocol === 'https:') {
-              routeThroughRedirector(link, url);
-            } else if (protocol !== 'mailto:' && protocol !== 'tel:') {
-              if (e.type === 'contextmenu') {
-                removeLinkHref(link);
-              } else {
-                origPreventDefault.call(e);
-                origStopPropagation.call(e);
-              }
-            }
-          }
-
-          function validateLiquidLinkAfterBubble(e, anchor, programmatic) {
-            if (validatingEvents) {
-              validatingEvents.add(e);
-            }
-            var state = {
-              type: e.type,
-              fn: onBubble,
-              event: e,
-              programmatic: programmatic
-            };
-            activeDeferredListeners = state;
-            function checkTarget(ev) {
-              var targetLink = anchor || findLinkFromEvent(ev);
-              if (!targetLink || !hasLinkHref(targetLink)) return;
-              var latestHref = (getLinkHref(targetLink) || '').trim();
-              if (!latestHref.startsWith('#')) {
-                handleLiquidExternalLink(
-                    ev, targetLink, latestHref, programmatic);
-              }
-            }
-            Promise.resolve().then(function() {
-              checkTarget(e);
-              if (activeDeferredListeners === state) {
-                activeDeferredListeners = null;
-              }
-            });
-            function onBubble(ev) {
-              origRemoveEventListener.call(window, ev.type, onBubble, false);
-              checkTarget(ev);
-            }
-            origAddEventListener.call(window, e.type, onBubble, false);
-          }
-
-          function handleLinkClick(e) {
-            var programmatic = inProgrammaticClick > 0;
-            // Find the nearest ancestor link (handles nested icons, spans,
-            // svgs, and shadow DOM).
-            var anchor = findLinkFromEvent(e);
-            if (!anchor) {
-              if (isLiquid) {
-                validateLiquidLinkAfterBubble(e, null, programmatic);
-              }
-              return;
-            }
-
-            if (isLiquid) {
-              validateLiquidLinkAfterBubble(e, anchor, programmatic);
-            }
-            var href = (getLinkHref(anchor) || '').trim();
-            if (!href.startsWith('#')) {
-              if (isLiquid) {
-                handleLiquidExternalLink(e, anchor, href, programmatic);
-              }
-              return;
-            }
-            if (e.type === 'contextmenu') return;
-
-            // Prevent default <base target="_blank"> navigation to a new blank tab.
-            origPreventDefault.call(e);
-            if (!isLiquid) {
-              origStopPropagation.call(e);
-            }
-
-            // Handle empty anchor or top anchor.
-            if (href === '#' || href === '#top') {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-              return;
-            }
-
-            // Resolve target element by id, falling back to legacy name attribute.
-            var targetId = href.slice(1);
-            try {
-              targetId = decodeURIComponent(targetId);
-            } catch (err) {}
-
-            var targetEl = document.getElementById(targetId);
-            if (!targetEl) {
-              try {
-                var escaped = window.CSS && CSS.escape ? CSS.escape(targetId) : targetId.replace(/["\\]/g, '\\$&');
-                targetEl = document.querySelector('[name="' + escaped + '"]');
-              } catch (err) {}
-            }
-
-            // Smoothly scroll to the target within the embed and update URL hash history.
-            if (targetEl) {
-              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              if (window.history && window.history.pushState) {
-                window.history.pushState(null, '', href);
-              }
-            }
-          }
-
-          function initRender(nextIsLiquid) {
-            isLiquid = isLiquid || !!nextIsLiquid;
-            if (isLiquid) {
-              if (!guardsInstalled) {
-                guardsInstalled = true;
-                installNavigationGuards();
-              } else {
-                try {
-                  window.addEventListener =
-                      EventTarget.prototype.addEventListener;
-                } catch (err) {}
-              }
-              // document.open() removes the window's listeners, so this is
-              // added on every render.
-              origAddEventListener.call(window, 'beforeunload', function(e) {
-                origPreventDefault.call(e);
-                if (origWindowStop) {
-                  origWindowStop();
-                }
-              }, true);
-              purgeMetaRefresh(document);
-            }
-            // Listen during capturing phase to preempt <base target="_blank">.
-            origAddEventListener.call(
-                document, 'click', handleLinkClick, true);
-            if (isLiquid) {
-              origAddEventListener.call(
-                  document, 'auxclick', handleLinkClick, true);
-              origAddEventListener.call(
-                  document, 'contextmenu', handleLinkClick, true);
-            }
-          }
-
-          try {
-            Object.defineProperty(window, '__atariInitRender', {
-              value: initRender,
-              writable: false,
-              configurable: false
-            });
-          } catch (err) {
-            window.__atariInitRender = initRender;
-          }
-          initRender(false);
-        })();
-      </script>
-    
-<base href="https://1514882831-atari-embeds.googleusercontent.com/embeds/928209f300890cc864ba5f6dbbfbf517/inner-frame-minified.html?jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.en.smUXTMp7CeY.O%2Fd%3D1%2Frs%3DAHpOoo_-UMASGI-dbLvJPxfO6N46l3l46A%2Fm%3D__features__" target="_blank">
-      <script>
-        (function() {
-          if (window.__atariInitRender) {
-            window.__atariInitRender(false);
-            return;
-          }
-          var isLiquid = false;
-          var guardsInstalled = false;
-          var LOCAL_DOWNLOAD_URL_RE = /^(?:blob|data):/i;
-          var PROTOCOL_RELATIVE_RE = /^[\/\\]{2}/;
-          var FORBIDDEN_TAG_RE = /^(?:iframe|frame|object|embed)$/i;
-          var XLINK_NS = 'http://www.w3.org/1999/xlink';
-          var origPreventDefault = Event.prototype.preventDefault;
-          var origStopPropagation = Event.prototype.stopPropagation;
-          var origStopImmediatePropagation =
-              Event.prototype.stopImmediatePropagation;
-          var origAddEventListener = EventTarget.prototype.addEventListener;
-          var origRemoveEventListener =
-              EventTarget.prototype.removeEventListener;
-          var origWindowStop = window.stop ? window.stop.bind(window) : null;
-          var origElementRemove = Element.prototype.remove;
-          var origGetAttribute = Element.prototype.getAttribute;
-          var origGetAttributeNS = Element.prototype.getAttributeNS;
-          var origHasAttribute = Element.prototype.hasAttribute;
-          var origHasAttributeNS = Element.prototype.hasAttributeNS;
-          var origSetAttribute = Element.prototype.setAttribute;
-          var origSetAttributeNS = Element.prototype.setAttributeNS;
-          var origSetAttributeNode = Element.prototype.setAttributeNode;
-          var origSetAttributeNodeNS = Element.prototype.setAttributeNodeNS;
-          var origRemoveAttribute = Element.prototype.removeAttribute;
-          var origRemoveAttributeNS = Element.prototype.removeAttributeNS;
-          var origComposedPath = Event.prototype.composedPath;
-          var origCreateElement = Document.prototype.createElement;
-          var origCreateElementNS = Document.prototype.createElementNS;
-          var validatingEvents =
-              typeof WeakSet !== 'undefined' ? new WeakSet() : null;
-          var activeDeferredListeners = null;
-          var inProgrammaticClick = 0;
-
-          function isLinkElement(el) {
-            var tag = el && el.tagName && el.tagName.toLowerCase();
-            return tag === 'a' || tag === 'area';
-          }
-
-          function hasLinkHref(link) {
-            return origHasAttribute.call(link, 'href') ||
-                origHasAttributeNS.call(link, XLINK_NS, 'href');
-          }
-
-          // Returns the href of an HTML or SVG link, which may only have the
-          // legacy xlink:href attribute.
-          function getLinkHref(link) {
-            return origGetAttribute.call(link, 'href') ||
-                origGetAttributeNS.call(link, XLINK_NS, 'href');
-          }
-
-          function removeLinkHref(link) {
-            origRemoveAttribute.call(link, 'href');
-            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
-          }
-
-          // Returns whether the link downloads a file that the app created,
-          // which doesn't send data to other sites.
-          function isLocalDownloadLink(link, href) {
-            return origHasAttribute.call(link, 'download') &&
-                LOCAL_DOWNLOAD_URL_RE.test(href);
-          }
-
-          function isRefreshValue(val) {
-            return String(val || '').trim().toLowerCase() === 'refresh';
-          }
-
-          function purgeMetaRefresh(root) {
-            if (!root || !root.querySelectorAll) return;
-            var metas = root.querySelectorAll('meta[http-equiv]');
-            for (var i = 0; i < metas.length; i++) {
-              if (isRefreshValue(
-                  origGetAttribute.call(metas[i], 'http-equiv'))) {
-                origElementRemove.call(metas[i]);
-              }
-            }
-            var frames = root.querySelectorAll('iframe, frame, object, embed');
-            for (var j = 0; j < frames.length; j++) {
-              origElementRemove.call(frames[j]);
-            }
-          }
-
-          function getParentOrHost(node) {
-            if (!node) return null;
-            if (node.parentElement) return node.parentElement;
-            var parent = node.parentNode;
-            return parent && parent.host ? parent.host : null;
-          }
-
-          function findLinkFromNode(startNode, requireHref) {
-            var el = startNode;
-            while (el && el !== document) {
-              if (isLinkElement(el) && (!requireHref || hasLinkHref(el))) {
-                return el;
-              }
-              el = getParentOrHost(el);
-            }
-            return null;
-          }
-
-          function findLinkFromEvent(e) {
-            if (origComposedPath) {
-              try {
-                var path = origComposedPath.call(e);
-                for (var i = 0; i < path.length; i++) {
-                  var node = path[i];
-                  if (isLinkElement(node) && hasLinkHref(node)) {
-                    return node;
-                  }
-                }
-              } catch (err) {}
-            }
-            return findLinkFromNode(e.target, true);
-          }
-
-          // Keeps the app from opening popups, navigating its frame, and
-          // adding meta refresh tags. document.open() keeps the window, its
-          // prototypes, and the document, so these are installed once per
-          // frame rather than on every render.
-          function installNavigationGuards() {
-            try {
-              Object.defineProperty(window, 'open', {
-                value: function() {
-                  return null;
-                },
-                writable: false,
-                configurable: false
-              });
-            } catch (err) {
-              window.open = function() {
-                return null;
-              };
-            }
-            if (window.navigation && window.navigation.addEventListener) {
-              origAddEventListener.call(
-                  window.navigation, 'navigate', function(e) {
-                    if (!e.cancelable || e.destination.sameDocument) return;
-                    if (e.downloadRequest !== null &&
-                        LOCAL_DOWNLOAD_URL_RE.test(e.destination.url)) {
-                      return;
-                    }
-                    origPreventDefault.call(e);
-                  }, true);
-            }
-            var iframeWinDesc = typeof HTMLIFrameElement !== 'undefined' &&
-                Object.getOwnPropertyDescriptor(
-                    HTMLIFrameElement.prototype, 'contentWindow');
-            if (iframeWinDesc && iframeWinDesc.get) {
-              Object.defineProperty(
-                  HTMLIFrameElement.prototype, 'contentWindow', {
-                    get: function() {
-                      return null;
-                    },
-                    configurable: false,
-                    enumerable: true
-                  });
-            }
-            var iframeDocDesc = typeof HTMLIFrameElement !== 'undefined' &&
-                Object.getOwnPropertyDescriptor(
-                    HTMLIFrameElement.prototype, 'contentDocument');
-            if (iframeDocDesc && iframeDocDesc.get) {
-              Object.defineProperty(
-                  HTMLIFrameElement.prototype, 'contentDocument', {
-                    get: function() {
-                      return null;
-                    },
-                    configurable: false,
-                    enumerable: true
-                  });
-            }
-            Document.prototype.createElement = function(tagName, options) {
-              if (FORBIDDEN_TAG_RE.test(String(tagName || ''))) {
-                return origCreateElement.call(this, 'div', options);
-              }
-              return origCreateElement.apply(this, arguments);
-            };
-            if (origCreateElementNS) {
-              Document.prototype.createElementNS = function(ns, qName, opts) {
-                var local = String(qName || '').split(':').pop();
-                if (FORBIDDEN_TAG_RE.test(local)) {
-                  return origCreateElement.call(this, 'div');
-                }
-                return origCreateElementNS.apply(this, arguments);
-              };
-            }
-            var origClick = HTMLElement.prototype.click;
-            HTMLElement.prototype.click = function() {
-              var link = findLinkFromNode(this, true);
-              if (link) {
-                var clickHref = (getLinkHref(link) || '').trim();
-                if (!clickHref.startsWith('#') &&
-                    !isLocalDownloadLink(link, clickHref)) {
-                  return;
-                }
-              }
-              inProgrammaticClick++;
-              try {
-                return origClick.apply(this, arguments);
-              } finally {
-                inProgrammaticClick--;
-              }
-            };
-            function isMetaRefreshAttr(el, name, value) {
-              return el && el.tagName &&
-                  el.tagName.toLowerCase() === 'meta' &&
-                  String(name || '').trim().toLowerCase() === 'http-equiv' &&
-                  isRefreshValue(value);
-            }
-            function validateIfActiveLink(el) {
-              if (!activeDeferredListeners || !isLinkElement(el) ||
-                  !hasLinkHref(el)) {
-                return;
-              }
-              var curHref = (getLinkHref(el) || '').trim();
-              if (!curHref.startsWith('#')) {
-                handleLiquidExternalLink(
-                    activeDeferredListeners.event, el, curHref,
-                    activeDeferredListeners.programmatic);
-              }
-            }
-            Element.prototype.setAttribute = function(name, value) {
-              if (isMetaRefreshAttr(this, name, value)) {
-                origElementRemove.call(this);
-                return;
-              }
-              var res = origSetAttribute.apply(this, arguments);
-              if (String(name || '').toLowerCase() === 'href') {
-                validateIfActiveLink(this);
-              }
-              return res;
-            };
-            if (origSetAttributeNS) {
-              Element.prototype.setAttributeNS = function(ns, name, value) {
-                var local = String(name || '');
-                if (local.includes(':')) local = local.split(':').pop();
-                if (isMetaRefreshAttr(this, local, value)) {
-                  origElementRemove.call(this);
-                  return;
-                }
-                var res = origSetAttributeNS.apply(this, arguments);
-                if (local.toLowerCase() === 'href') {
-                  validateIfActiveLink(this);
-                }
-                return res;
-              };
-            }
-            if (origSetAttributeNode) {
-              Element.prototype.setAttributeNode = function(attr) {
-                if (attr && isMetaRefreshAttr(this, attr.name, attr.value)) {
-                  origElementRemove.call(this);
-                  return null;
-                }
-                var res = origSetAttributeNode.apply(this, arguments);
-                if (attr && String(attr.name || '').toLowerCase() === 'href') {
-                  validateIfActiveLink(this);
-                }
-                return res;
-              };
-            }
-            if (origSetAttributeNodeNS) {
-              Element.prototype.setAttributeNodeNS = function(attr) {
-                var name = attr && (attr.localName || attr.name);
-                if (attr && isMetaRefreshAttr(this, name, attr.value)) {
-                  origElementRemove.call(this);
-                  return null;
-                }
-                var res = origSetAttributeNodeNS.apply(this, arguments);
-                if (String(name || '').toLowerCase() === 'href') {
-                  validateIfActiveLink(this);
-                }
-                return res;
-              };
-            }
-            function wrapHrefSetter(ctor) {
-              if (!ctor || !ctor.prototype) return;
-              var hrefDesc = Object.getOwnPropertyDescriptor(
-                  ctor.prototype, 'href');
-              if (hrefDesc && hrefDesc.set) {
-                Object.defineProperty(ctor.prototype, 'href', {
-                  get: hrefDesc.get,
-                  set: function(value) {
-                    hrefDesc.set.call(this, value);
-                    validateIfActiveLink(this);
-                  },
-                  configurable: true,
-                  enumerable: true
-                });
-              }
-            }
-            if (typeof HTMLAnchorElement !== 'undefined') {
-              wrapHrefSetter(HTMLAnchorElement);
-            }
-            if (typeof HTMLAreaElement !== 'undefined') {
-              wrapHrefSetter(HTMLAreaElement);
-            }
-            if (typeof HTMLMetaElement !== 'undefined') {
-              var desc = Object.getOwnPropertyDescriptor(
-                  HTMLMetaElement.prototype, 'httpEquiv');
-              if (desc && desc.set) {
-                Object.defineProperty(HTMLMetaElement.prototype, 'httpEquiv', {
-                  get: desc.get,
-                  set: function(value) {
-                    if (isRefreshValue(value)) {
-                      origElementRemove.call(this);
-                      return;
-                    }
-                    desc.set.call(this, value);
-                  },
-                  configurable: true,
-                  enumerable: true
-                });
-              }
-            }
-            Event.prototype.stopPropagation = function() {
-              if (validatingEvents && validatingEvents.has(this)) {
-                return;
-              }
-              return origStopPropagation.apply(this, arguments);
-            };
-            Event.prototype.stopImmediatePropagation = function() {
-              if (validatingEvents && validatingEvents.has(this)) {
-                return;
-              }
-              return origStopImmediatePropagation.apply(this, arguments);
-            };
-            var cancelBubbleDesc = Object.getOwnPropertyDescriptor(
-                Event.prototype, 'cancelBubble');
-            if (cancelBubbleDesc && cancelBubbleDesc.set) {
-              Object.defineProperty(Event.prototype, 'cancelBubble', {
-                get: cancelBubbleDesc.get,
-                set: function(val) {
-                  if (val && validatingEvents && validatingEvents.has(this)) {
-                    return;
-                  }
-                  cancelBubbleDesc.set.call(this, val);
-                },
-                configurable: true,
-                enumerable: true
-              });
-            }
-            function wrapAddEventListener(origFn) {
-              return function(type, listener, options) {
-                var res = origFn.apply(this, arguments);
-                if (activeDeferredListeners &&
-                    type === activeDeferredListeners.type) {
-                  origRemoveEventListener.call(
-                      window, activeDeferredListeners.type,
-                      activeDeferredListeners.fn, false);
-                  origAddEventListener.call(
-                      window, activeDeferredListeners.type,
-                      activeDeferredListeners.fn, false);
-                }
-                return res;
-              };
-            }
-            var origWinAdd = window.addEventListener || origAddEventListener;
-            EventTarget.prototype.addEventListener =
-                wrapAddEventListener(origAddEventListener);
-            if (typeof Window !== 'undefined' && Window.prototype) {
-              try {
-                Window.prototype.addEventListener =
-                    wrapAddEventListener(origWinAdd);
-              } catch (err) {}
-            }
-            try {
-              window.addEventListener = wrapAddEventListener(origWinAdd);
-            } catch (err) {}
-            function observeMutations(target) {
-              if (!target || typeof MutationObserver === 'undefined') return;
-              new MutationObserver(function(mutations) {
-                if (activeDeferredListeners) {
-                  for (var i = 0; i < mutations.length; i++) {
-                    var m = mutations[i];
-                    if (m.type === 'attributes' &&
-                        isLinkElement(m.target) &&
-                        hasLinkHref(m.target)) {
-                      var mHref = (getLinkHref(m.target) || '').trim();
-                      if (!mHref.startsWith('#')) {
-                        handleLiquidExternalLink(
-                            activeDeferredListeners.event, m.target, mHref,
-                            activeDeferredListeners.programmatic);
-                      }
-                    }
-                  }
-                }
-                purgeMetaRefresh(target);
-              }).observe(target, {
-                childList: true,
-                subtree: true,
-                attributes: true,
-                attributeFilter: ['http-equiv', 'href']
-              });
-            }
-            observeMutations(document);
-            if (Element.prototype.attachShadow) {
-              var origAttachShadow = Element.prototype.attachShadow;
-              Element.prototype.attachShadow = function() {
-                var sr = origAttachShadow.apply(this, arguments);
-                observeMutations(sr);
-                return sr;
-              };
-            }
-          }
-
-          // Returns the URL of an absolute or protocol-relative href, or null.
-          function parseAbsoluteUrl(href) {
-            var candidate =
-                PROTOCOL_RELATIVE_RE.test(href) ? 'https:' + href : href;
-            try {
-              return new URL(candidate);
-            } catch (err) {
-              return null;
-            }
-          }
-
-          // Opens the link in a new tab through the Google redirector, which
-          // warns users before they leave for another site.
-          function routeThroughRedirector(link, url) {
-            var redirectUrl = url.href;
-            if (url.origin !== 'https://www.google.com' ||
-                url.pathname !== '/url' ||
-                !url.searchParams.has('q')) {
-              redirectUrl = 'https://www.google.com/url?q=' +
-                  encodeURIComponent(url.href);
-            }
-            origSetAttribute.call(link, 'href', redirectUrl);
-            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
-            origSetAttribute.call(link, 'target', '_blank');
-            origSetAttribute.call(link, 'rel', 'noopener noreferrer');
-          }
-
-          // Lets Liquid App links open web pages only through the redirector,
-          // and blocks links with other protocols, such as javascript:.
-          // Context menu events rewrite or remove the link attribute so that
-          // "Open link in new tab" also goes through the redirector or is
-          // disabled.
-          function handleLiquidExternalLink(e, link, href, programmatic) {
-            if (isLocalDownloadLink(link, href)) return;
-            if (programmatic || inProgrammaticClick > 0) {
-              removeLinkHref(link);
-              origPreventDefault.call(e);
-              origStopPropagation.call(e);
-              return;
-            }
-            var url = parseAbsoluteUrl(href);
-            var protocol = url ? url.protocol : '';
-            if (protocol === 'http:' || protocol === 'https:') {
-              routeThroughRedirector(link, url);
-            } else if (protocol !== 'mailto:' && protocol !== 'tel:') {
-              if (e.type === 'contextmenu') {
-                removeLinkHref(link);
-              } else {
-                origPreventDefault.call(e);
-                origStopPropagation.call(e);
-              }
-            }
-          }
-
-          function validateLiquidLinkAfterBubble(e, anchor, programmatic) {
-            if (validatingEvents) {
-              validatingEvents.add(e);
-            }
-            var state = {
-              type: e.type,
-              fn: onBubble,
-              event: e,
-              programmatic: programmatic
-            };
-            activeDeferredListeners = state;
-            function checkTarget(ev) {
-              var targetLink = anchor || findLinkFromEvent(ev);
-              if (!targetLink || !hasLinkHref(targetLink)) return;
-              var latestHref = (getLinkHref(targetLink) || '').trim();
-              if (!latestHref.startsWith('#')) {
-                handleLiquidExternalLink(
-                    ev, targetLink, latestHref, programmatic);
-              }
-            }
-            Promise.resolve().then(function() {
-              checkTarget(e);
-              if (activeDeferredListeners === state) {
-                activeDeferredListeners = null;
-              }
-            });
-            function onBubble(ev) {
-              origRemoveEventListener.call(window, ev.type, onBubble, false);
-              checkTarget(ev);
-            }
-            origAddEventListener.call(window, e.type, onBubble, false);
-          }
-
-          function handleLinkClick(e) {
-            var programmatic = inProgrammaticClick > 0;
-            // Find the nearest ancestor link (handles nested icons, spans,
-            // svgs, and shadow DOM).
-            var anchor = findLinkFromEvent(e);
-            if (!anchor) {
-              if (isLiquid) {
-                validateLiquidLinkAfterBubble(e, null, programmatic);
-              }
-              return;
-            }
-
-            if (isLiquid) {
-              validateLiquidLinkAfterBubble(e, anchor, programmatic);
-            }
-            var href = (getLinkHref(anchor) || '').trim();
-            if (!href.startsWith('#')) {
-              if (isLiquid) {
-                handleLiquidExternalLink(e, anchor, href, programmatic);
-              }
-              return;
-            }
-            if (e.type === 'contextmenu') return;
-
-            // Prevent default <base target="_blank"> navigation to a new blank tab.
-            origPreventDefault.call(e);
-            if (!isLiquid) {
-              origStopPropagation.call(e);
-            }
-
-            // Handle empty anchor or top anchor.
-            if (href === '#' || href === '#top') {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-              return;
-            }
-
-            // Resolve target element by id, falling back to legacy name attribute.
-            var targetId = href.slice(1);
-            try {
-              targetId = decodeURIComponent(targetId);
-            } catch (err) {}
-
-            var targetEl = document.getElementById(targetId);
-            if (!targetEl) {
-              try {
-                var escaped = window.CSS && CSS.escape ? CSS.escape(targetId) : targetId.replace(/["\\]/g, '\\$&');
-                targetEl = document.querySelector('[name="' + escaped + '"]');
-              } catch (err) {}
-            }
-
-            // Smoothly scroll to the target within the embed and update URL hash history.
-            if (targetEl) {
-              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              if (window.history && window.history.pushState) {
-                window.history.pushState(null, '', href);
-              }
-            }
-          }
-
-          function initRender(nextIsLiquid) {
-            isLiquid = isLiquid || !!nextIsLiquid;
-            if (isLiquid) {
-              if (!guardsInstalled) {
-                guardsInstalled = true;
-                installNavigationGuards();
-              } else {
-                try {
-                  window.addEventListener =
-                      EventTarget.prototype.addEventListener;
-                } catch (err) {}
-              }
-              // document.open() removes the window's listeners, so this is
-              // added on every render.
-              origAddEventListener.call(window, 'beforeunload', function(e) {
-                origPreventDefault.call(e);
-                if (origWindowStop) {
-                  origWindowStop();
-                }
-              }, true);
-              purgeMetaRefresh(document);
-            }
-            // Listen during capturing phase to preempt <base target="_blank">.
-            origAddEventListener.call(
-                document, 'click', handleLinkClick, true);
-            if (isLiquid) {
-              origAddEventListener.call(
-                  document, 'auxclick', handleLinkClick, true);
-              origAddEventListener.call(
-                  document, 'contextmenu', handleLinkClick, true);
-            }
-          }
-
-          try {
-            Object.defineProperty(window, '__atariInitRender', {
-              value: initRender,
-              writable: false,
-              configurable: false
-            });
-          } catch (err) {
-            window.__atariInitRender = initRender;
-          }
-          initRender(false);
-        })();
-      </script>
-    
-<base href="https://1514882831-atari-embeds.googleusercontent.com/embeds/928209f300890cc864ba5f6dbbfbf517/inner-frame-minified.html?jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.en.smUXTMp7CeY.O%2Fd%3D1%2Frs%3DAHpOoo_-UMASGI-dbLvJPxfO6N46l3l46A%2Fm%3D__features__" target="_blank">
-      <script>
-        (function() {
-          if (window.__atariInitRender) {
-            window.__atariInitRender(false);
-            return;
-          }
-          var isLiquid = false;
-          var guardsInstalled = false;
-          var LOCAL_DOWNLOAD_URL_RE = /^(?:blob|data):/i;
-          var PROTOCOL_RELATIVE_RE = /^[\/\\]{2}/;
-          var FORBIDDEN_TAG_RE = /^(?:iframe|frame|object|embed)$/i;
-          var XLINK_NS = 'http://www.w3.org/1999/xlink';
-          var origPreventDefault = Event.prototype.preventDefault;
-          var origStopPropagation = Event.prototype.stopPropagation;
-          var origStopImmediatePropagation =
-              Event.prototype.stopImmediatePropagation;
-          var origAddEventListener = EventTarget.prototype.addEventListener;
-          var origRemoveEventListener =
-              EventTarget.prototype.removeEventListener;
-          var origWindowStop = window.stop ? window.stop.bind(window) : null;
-          var origElementRemove = Element.prototype.remove;
-          var origGetAttribute = Element.prototype.getAttribute;
-          var origGetAttributeNS = Element.prototype.getAttributeNS;
-          var origHasAttribute = Element.prototype.hasAttribute;
-          var origHasAttributeNS = Element.prototype.hasAttributeNS;
-          var origSetAttribute = Element.prototype.setAttribute;
-          var origSetAttributeNS = Element.prototype.setAttributeNS;
-          var origSetAttributeNode = Element.prototype.setAttributeNode;
-          var origSetAttributeNodeNS = Element.prototype.setAttributeNodeNS;
-          var origRemoveAttribute = Element.prototype.removeAttribute;
-          var origRemoveAttributeNS = Element.prototype.removeAttributeNS;
-          var origComposedPath = Event.prototype.composedPath;
-          var origCreateElement = Document.prototype.createElement;
-          var origCreateElementNS = Document.prototype.createElementNS;
-          var validatingEvents =
-              typeof WeakSet !== 'undefined' ? new WeakSet() : null;
-          var activeDeferredListeners = null;
-          var inProgrammaticClick = 0;
-
-          function isLinkElement(el) {
-            var tag = el && el.tagName && el.tagName.toLowerCase();
-            return tag === 'a' || tag === 'area';
-          }
-
-          function hasLinkHref(link) {
-            return origHasAttribute.call(link, 'href') ||
-                origHasAttributeNS.call(link, XLINK_NS, 'href');
-          }
-
-          // Returns the href of an HTML or SVG link, which may only have the
-          // legacy xlink:href attribute.
-          function getLinkHref(link) {
-            return origGetAttribute.call(link, 'href') ||
-                origGetAttributeNS.call(link, XLINK_NS, 'href');
-          }
-
-          function removeLinkHref(link) {
-            origRemoveAttribute.call(link, 'href');
-            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
-          }
-
-          // Returns whether the link downloads a file that the app created,
-          // which doesn't send data to other sites.
-          function isLocalDownloadLink(link, href) {
-            return origHasAttribute.call(link, 'download') &&
-                LOCAL_DOWNLOAD_URL_RE.test(href);
-          }
-
-          function isRefreshValue(val) {
-            return String(val || '').trim().toLowerCase() === 'refresh';
-          }
-
-          function purgeMetaRefresh(root) {
-            if (!root || !root.querySelectorAll) return;
-            var metas = root.querySelectorAll('meta[http-equiv]');
-            for (var i = 0; i < metas.length; i++) {
-              if (isRefreshValue(
-                  origGetAttribute.call(metas[i], 'http-equiv'))) {
-                origElementRemove.call(metas[i]);
-              }
-            }
-            var frames = root.querySelectorAll('iframe, frame, object, embed');
-            for (var j = 0; j < frames.length; j++) {
-              origElementRemove.call(frames[j]);
-            }
-          }
-
-          function getParentOrHost(node) {
-            if (!node) return null;
-            if (node.parentElement) return node.parentElement;
-            var parent = node.parentNode;
-            return parent && parent.host ? parent.host : null;
-          }
-
-          function findLinkFromNode(startNode, requireHref) {
-            var el = startNode;
-            while (el && el !== document) {
-              if (isLinkElement(el) && (!requireHref || hasLinkHref(el))) {
-                return el;
-              }
-              el = getParentOrHost(el);
-            }
-            return null;
-          }
-
-          function findLinkFromEvent(e) {
-            if (origComposedPath) {
-              try {
-                var path = origComposedPath.call(e);
-                for (var i = 0; i < path.length; i++) {
-                  var node = path[i];
-                  if (isLinkElement(node) && hasLinkHref(node)) {
-                    return node;
-                  }
-                }
-              } catch (err) {}
-            }
-            return findLinkFromNode(e.target, true);
-          }
-
-          // Keeps the app from opening popups, navigating its frame, and
-          // adding meta refresh tags. document.open() keeps the window, its
-          // prototypes, and the document, so these are installed once per
-          // frame rather than on every render.
-          function installNavigationGuards() {
-            try {
-              Object.defineProperty(window, 'open', {
-                value: function() {
-                  return null;
-                },
-                writable: false,
-                configurable: false
-              });
-            } catch (err) {
-              window.open = function() {
-                return null;
-              };
-            }
-            if (window.navigation && window.navigation.addEventListener) {
-              origAddEventListener.call(
-                  window.navigation, 'navigate', function(e) {
-                    if (!e.cancelable || e.destination.sameDocument) return;
-                    if (e.downloadRequest !== null &&
-                        LOCAL_DOWNLOAD_URL_RE.test(e.destination.url)) {
-                      return;
-                    }
-                    origPreventDefault.call(e);
-                  }, true);
-            }
-            var iframeWinDesc = typeof HTMLIFrameElement !== 'undefined' &&
-                Object.getOwnPropertyDescriptor(
-                    HTMLIFrameElement.prototype, 'contentWindow');
-            if (iframeWinDesc && iframeWinDesc.get) {
-              Object.defineProperty(
-                  HTMLIFrameElement.prototype, 'contentWindow', {
-                    get: function() {
-                      return null;
-                    },
-                    configurable: false,
-                    enumerable: true
-                  });
-            }
-            var iframeDocDesc = typeof HTMLIFrameElement !== 'undefined' &&
-                Object.getOwnPropertyDescriptor(
-                    HTMLIFrameElement.prototype, 'contentDocument');
-            if (iframeDocDesc && iframeDocDesc.get) {
-              Object.defineProperty(
-                  HTMLIFrameElement.prototype, 'contentDocument', {
-                    get: function() {
-                      return null;
-                    },
-                    configurable: false,
-                    enumerable: true
-                  });
-            }
-            Document.prototype.createElement = function(tagName, options) {
-              if (FORBIDDEN_TAG_RE.test(String(tagName || ''))) {
-                return origCreateElement.call(this, 'div', options);
-              }
-              return origCreateElement.apply(this, arguments);
-            };
-            if (origCreateElementNS) {
-              Document.prototype.createElementNS = function(ns, qName, opts) {
-                var local = String(qName || '').split(':').pop();
-                if (FORBIDDEN_TAG_RE.test(local)) {
-                  return origCreateElement.call(this, 'div');
-                }
-                return origCreateElementNS.apply(this, arguments);
-              };
-            }
-            var origClick = HTMLElement.prototype.click;
-            HTMLElement.prototype.click = function() {
-              var link = findLinkFromNode(this, true);
-              if (link) {
-                var clickHref = (getLinkHref(link) || '').trim();
-                if (!clickHref.startsWith('#') &&
-                    !isLocalDownloadLink(link, clickHref)) {
-                  return;
-                }
-              }
-              inProgrammaticClick++;
-              try {
-                return origClick.apply(this, arguments);
-              } finally {
-                inProgrammaticClick--;
-              }
-            };
-            function isMetaRefreshAttr(el, name, value) {
-              return el && el.tagName &&
-                  el.tagName.toLowerCase() === 'meta' &&
-                  String(name || '').trim().toLowerCase() === 'http-equiv' &&
-                  isRefreshValue(value);
-            }
-            function validateIfActiveLink(el) {
-              if (!activeDeferredListeners || !isLinkElement(el) ||
-                  !hasLinkHref(el)) {
-                return;
-              }
-              var curHref = (getLinkHref(el) || '').trim();
-              if (!curHref.startsWith('#')) {
-                handleLiquidExternalLink(
-                    activeDeferredListeners.event, el, curHref,
-                    activeDeferredListeners.programmatic);
-              }
-            }
-            Element.prototype.setAttribute = function(name, value) {
-              if (isMetaRefreshAttr(this, name, value)) {
-                origElementRemove.call(this);
-                return;
-              }
-              var res = origSetAttribute.apply(this, arguments);
-              if (String(name || '').toLowerCase() === 'href') {
-                validateIfActiveLink(this);
-              }
-              return res;
-            };
-            if (origSetAttributeNS) {
-              Element.prototype.setAttributeNS = function(ns, name, value) {
-                var local = String(name || '');
-                if (local.includes(':')) local = local.split(':').pop();
-                if (isMetaRefreshAttr(this, local, value)) {
-                  origElementRemove.call(this);
-                  return;
-                }
-                var res = origSetAttributeNS.apply(this, arguments);
-                if (local.toLowerCase() === 'href') {
-                  validateIfActiveLink(this);
-                }
-                return res;
-              };
-            }
-            if (origSetAttributeNode) {
-              Element.prototype.setAttributeNode = function(attr) {
-                if (attr && isMetaRefreshAttr(this, attr.name, attr.value)) {
-                  origElementRemove.call(this);
-                  return null;
-                }
-                var res = origSetAttributeNode.apply(this, arguments);
-                if (attr && String(attr.name || '').toLowerCase() === 'href') {
-                  validateIfActiveLink(this);
-                }
-                return res;
-              };
-            }
-            if (origSetAttributeNodeNS) {
-              Element.prototype.setAttributeNodeNS = function(attr) {
-                var name = attr && (attr.localName || attr.name);
-                if (attr && isMetaRefreshAttr(this, name, attr.value)) {
-                  origElementRemove.call(this);
-                  return null;
-                }
-                var res = origSetAttributeNodeNS.apply(this, arguments);
-                if (String(name || '').toLowerCase() === 'href') {
-                  validateIfActiveLink(this);
-                }
-                return res;
-              };
-            }
-            function wrapHrefSetter(ctor) {
-              if (!ctor || !ctor.prototype) return;
-              var hrefDesc = Object.getOwnPropertyDescriptor(
-                  ctor.prototype, 'href');
-              if (hrefDesc && hrefDesc.set) {
-                Object.defineProperty(ctor.prototype, 'href', {
-                  get: hrefDesc.get,
-                  set: function(value) {
-                    hrefDesc.set.call(this, value);
-                    validateIfActiveLink(this);
-                  },
-                  configurable: true,
-                  enumerable: true
-                });
-              }
-            }
-            if (typeof HTMLAnchorElement !== 'undefined') {
-              wrapHrefSetter(HTMLAnchorElement);
-            }
-            if (typeof HTMLAreaElement !== 'undefined') {
-              wrapHrefSetter(HTMLAreaElement);
-            }
-            if (typeof HTMLMetaElement !== 'undefined') {
-              var desc = Object.getOwnPropertyDescriptor(
-                  HTMLMetaElement.prototype, 'httpEquiv');
-              if (desc && desc.set) {
-                Object.defineProperty(HTMLMetaElement.prototype, 'httpEquiv', {
-                  get: desc.get,
-                  set: function(value) {
-                    if (isRefreshValue(value)) {
-                      origElementRemove.call(this);
-                      return;
-                    }
-                    desc.set.call(this, value);
-                  },
-                  configurable: true,
-                  enumerable: true
-                });
-              }
-            }
-            Event.prototype.stopPropagation = function() {
-              if (validatingEvents && validatingEvents.has(this)) {
-                return;
-              }
-              return origStopPropagation.apply(this, arguments);
-            };
-            Event.prototype.stopImmediatePropagation = function() {
-              if (validatingEvents && validatingEvents.has(this)) {
-                return;
-              }
-              return origStopImmediatePropagation.apply(this, arguments);
-            };
-            var cancelBubbleDesc = Object.getOwnPropertyDescriptor(
-                Event.prototype, 'cancelBubble');
-            if (cancelBubbleDesc && cancelBubbleDesc.set) {
-              Object.defineProperty(Event.prototype, 'cancelBubble', {
-                get: cancelBubbleDesc.get,
-                set: function(val) {
-                  if (val && validatingEvents && validatingEvents.has(this)) {
-                    return;
-                  }
-                  cancelBubbleDesc.set.call(this, val);
-                },
-                configurable: true,
-                enumerable: true
-              });
-            }
-            function wrapAddEventListener(origFn) {
-              return function(type, listener, options) {
-                var res = origFn.apply(this, arguments);
-                if (activeDeferredListeners &&
-                    type === activeDeferredListeners.type) {
-                  origRemoveEventListener.call(
-                      window, activeDeferredListeners.type,
-                      activeDeferredListeners.fn, false);
-                  origAddEventListener.call(
-                      window, activeDeferredListeners.type,
-                      activeDeferredListeners.fn, false);
-                }
-                return res;
-              };
-            }
-            var origWinAdd = window.addEventListener || origAddEventListener;
-            EventTarget.prototype.addEventListener =
-                wrapAddEventListener(origAddEventListener);
-            if (typeof Window !== 'undefined' && Window.prototype) {
-              try {
-                Window.prototype.addEventListener =
-                    wrapAddEventListener(origWinAdd);
-              } catch (err) {}
-            }
-            try {
-              window.addEventListener = wrapAddEventListener(origWinAdd);
-            } catch (err) {}
-            function observeMutations(target) {
-              if (!target || typeof MutationObserver === 'undefined') return;
-              new MutationObserver(function(mutations) {
-                if (activeDeferredListeners) {
-                  for (var i = 0; i < mutations.length; i++) {
-                    var m = mutations[i];
-                    if (m.type === 'attributes' &&
-                        isLinkElement(m.target) &&
-                        hasLinkHref(m.target)) {
-                      var mHref = (getLinkHref(m.target) || '').trim();
-                      if (!mHref.startsWith('#')) {
-                        handleLiquidExternalLink(
-                            activeDeferredListeners.event, m.target, mHref,
-                            activeDeferredListeners.programmatic);
-                      }
-                    }
-                  }
-                }
-                purgeMetaRefresh(target);
-              }).observe(target, {
-                childList: true,
-                subtree: true,
-                attributes: true,
-                attributeFilter: ['http-equiv', 'href']
-              });
-            }
-            observeMutations(document);
-            if (Element.prototype.attachShadow) {
-              var origAttachShadow = Element.prototype.attachShadow;
-              Element.prototype.attachShadow = function() {
-                var sr = origAttachShadow.apply(this, arguments);
-                observeMutations(sr);
-                return sr;
-              };
-            }
-          }
-
-          // Returns the URL of an absolute or protocol-relative href, or null.
-          function parseAbsoluteUrl(href) {
-            var candidate =
-                PROTOCOL_RELATIVE_RE.test(href) ? 'https:' + href : href;
-            try {
-              return new URL(candidate);
-            } catch (err) {
-              return null;
-            }
-          }
-
-          // Opens the link in a new tab through the Google redirector, which
-          // warns users before they leave for another site.
-          function routeThroughRedirector(link, url) {
-            var redirectUrl = url.href;
-            if (url.origin !== 'https://www.google.com' ||
-                url.pathname !== '/url' ||
-                !url.searchParams.has('q')) {
-              redirectUrl = 'https://www.google.com/url?q=' +
-                  encodeURIComponent(url.href);
-            }
-            origSetAttribute.call(link, 'href', redirectUrl);
-            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
-            origSetAttribute.call(link, 'target', '_blank');
-            origSetAttribute.call(link, 'rel', 'noopener noreferrer');
-          }
-
-          // Lets Liquid App links open web pages only through the redirector,
-          // and blocks links with other protocols, such as javascript:.
-          // Context menu events rewrite or remove the link attribute so that
-          // "Open link in new tab" also goes through the redirector or is
-          // disabled.
-          function handleLiquidExternalLink(e, link, href, programmatic) {
-            if (isLocalDownloadLink(link, href)) return;
-            if (programmatic || inProgrammaticClick > 0) {
-              removeLinkHref(link);
-              origPreventDefault.call(e);
-              origStopPropagation.call(e);
-              return;
-            }
-            var url = parseAbsoluteUrl(href);
-            var protocol = url ? url.protocol : '';
-            if (protocol === 'http:' || protocol === 'https:') {
-              routeThroughRedirector(link, url);
-            } else if (protocol !== 'mailto:' && protocol !== 'tel:') {
-              if (e.type === 'contextmenu') {
-                removeLinkHref(link);
-              } else {
-                origPreventDefault.call(e);
-                origStopPropagation.call(e);
-              }
-            }
-          }
-
-          function validateLiquidLinkAfterBubble(e, anchor, programmatic) {
-            if (validatingEvents) {
-              validatingEvents.add(e);
-            }
-            var state = {
-              type: e.type,
-              fn: onBubble,
-              event: e,
-              programmatic: programmatic
-            };
-            activeDeferredListeners = state;
-            function checkTarget(ev) {
-              var targetLink = anchor || findLinkFromEvent(ev);
-              if (!targetLink || !hasLinkHref(targetLink)) return;
-              var latestHref = (getLinkHref(targetLink) || '').trim();
-              if (!latestHref.startsWith('#')) {
-                handleLiquidExternalLink(
-                    ev, targetLink, latestHref, programmatic);
-              }
-            }
-            Promise.resolve().then(function() {
-              checkTarget(e);
-              if (activeDeferredListeners === state) {
-                activeDeferredListeners = null;
-              }
-            });
-            function onBubble(ev) {
-              origRemoveEventListener.call(window, ev.type, onBubble, false);
-              checkTarget(ev);
-            }
-            origAddEventListener.call(window, e.type, onBubble, false);
-          }
-
-          function handleLinkClick(e) {
-            var programmatic = inProgrammaticClick > 0;
-            // Find the nearest ancestor link (handles nested icons, spans,
-            // svgs, and shadow DOM).
-            var anchor = findLinkFromEvent(e);
-            if (!anchor) {
-              if (isLiquid) {
-                validateLiquidLinkAfterBubble(e, null, programmatic);
-              }
-              return;
-            }
-
-            if (isLiquid) {
-              validateLiquidLinkAfterBubble(e, anchor, programmatic);
-            }
-            var href = (getLinkHref(anchor) || '').trim();
-            if (!href.startsWith('#')) {
-              if (isLiquid) {
-                handleLiquidExternalLink(e, anchor, href, programmatic);
-              }
-              return;
-            }
-            if (e.type === 'contextmenu') return;
-
-            // Prevent default <base target="_blank"> navigation to a new blank tab.
-            origPreventDefault.call(e);
-            if (!isLiquid) {
-              origStopPropagation.call(e);
-            }
-
-            // Handle empty anchor or top anchor.
-            if (href === '#' || href === '#top') {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-              return;
-            }
-
-            // Resolve target element by id, falling back to legacy name attribute.
-            var targetId = href.slice(1);
-            try {
-              targetId = decodeURIComponent(targetId);
-            } catch (err) {}
-
-            var targetEl = document.getElementById(targetId);
-            if (!targetEl) {
-              try {
-                var escaped = window.CSS && CSS.escape ? CSS.escape(targetId) : targetId.replace(/["\\]/g, '\\$&');
-                targetEl = document.querySelector('[name="' + escaped + '"]');
-              } catch (err) {}
-            }
-
-            // Smoothly scroll to the target within the embed and update URL hash history.
-            if (targetEl) {
-              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              if (window.history && window.history.pushState) {
-                window.history.pushState(null, '', href);
-              }
-            }
-          }
-
-          function initRender(nextIsLiquid) {
-            isLiquid = isLiquid || !!nextIsLiquid;
-            if (isLiquid) {
-              if (!guardsInstalled) {
-                guardsInstalled = true;
-                installNavigationGuards();
-              } else {
-                try {
-                  window.addEventListener =
-                      EventTarget.prototype.addEventListener;
-                } catch (err) {}
-              }
-              // document.open() removes the window's listeners, so this is
-              // added on every render.
-              origAddEventListener.call(window, 'beforeunload', function(e) {
-                origPreventDefault.call(e);
-                if (origWindowStop) {
-                  origWindowStop();
-                }
-              }, true);
-              purgeMetaRefresh(document);
-            }
-            // Listen during capturing phase to preempt <base target="_blank">.
-            origAddEventListener.call(
-                document, 'click', handleLinkClick, true);
-            if (isLiquid) {
-              origAddEventListener.call(
-                  document, 'auxclick', handleLinkClick, true);
-              origAddEventListener.call(
-                  document, 'contextmenu', handleLinkClick, true);
-            }
-          }
-
-          try {
-            Object.defineProperty(window, '__atariInitRender', {
-              value: initRender,
-              writable: false,
-              configurable: false
-            });
-          } catch (err) {
-            window.__atariInitRender = initRender;
-          }
-          initRender(false);
-        })();
-      </script>
-    
-
-    
-
-
+<html lang="es" class="scroll-smooth"><head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Posada Casa del Frío | Tu refugio perfecto en la montaña - Mérida, Venezuela</title>
@@ -1933,6 +124,19 @@
         }
         .shake-error {
             animation: shakeError 0.4s ease-in-out;
+        }
+
+        /* TikTok Promo Accent */
+        .tiktok-btn-glow {
+            box-shadow: -3px -3px 0px #25F4EE, 3px 3px 0px #FE2C55;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .tiktok-btn-glow:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: -4px -4px 0px #25F4EE, 4px 4px 0px #FE2C55, 0 12px 28px rgba(254, 44, 85, 0.35);
+        }
+        .tiktok-icon-shadow {
+            filter: drop-shadow(-2px -1px 0px #25F4EE) drop-shadow(2px 1px 0px #FE2C55);
         }
     </style>
 </head>
@@ -2063,7 +267,7 @@
                 </span>
                 <span id="storage-usage-badge" class="inline-flex items-center gap-1.5 bg-wood-medium border border-terracotta-light/30 text-terracotta-light px-3 py-1 rounded-full text-xs font-semibold" title="Memoria local utilizada por fotos optimizadas (JPEG 72%)">
                     <i class="fa-solid fa-hard-drive"></i>
-                    <span id="storage-usage-text">Memoria: 17 KB / 5,000 KB</span>
+                    <span id="storage-usage-text">Memoria: 18 KB / 5,000 KB</span>
                 </span>
                 <span id="admin-status-badge" class="hidden 2xl:inline-flex items-center gap-1.5 text-parchment/80 font-medium text-xs">
                     <i class="fa-solid fa-bolt text-terracotta-light"></i> Compresión JPEG 72% activa • Tarifas 100% en $ USD
@@ -2076,10 +280,10 @@
                     <i class="fa-solid fa-calendar-check text-terracotta-light text-xs"></i>
                     <span class="text-[11px] font-bold text-parchment/90 whitespace-nowrap">Inicio:</span>
                     <select id="admin-default-season-select" onchange="setDefaultStartupSeason(this.value)" class="bg-wood text-terracotta-light font-bold text-xs px-2 py-0.5 rounded border border-terracotta-light/30 focus:outline-none cursor-pointer">
-                        <option value="Alta" selected="">T. Alta</option>
+                        <option value="Auto" selected="">Automática</option>
+                        <option value="Alta">T. Alta</option>
                         <option value="Media">T. Media</option>
                         <option value="Baja">T. Baja</option>
-                        <option value="Auto">Automática</option>
                     </select>
                 </div>
                 <button type="button" onclick="openControlMaestroModal()" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition shadow cursor-pointer" title="Vincular con Hoja POSADA de Control Maestro ($ USD)">
@@ -2351,7 +555,7 @@
                             <div class="grid grid-cols-3 gap-1.5 text-center bg-parchment/80 p-2.5 rounded-2xl border border-wood/10 mb-4 text-xs">
                                 <div class="text-wood/75 py-1">
                                     <span class="block text-[10px] uppercase opacity-80">T. Baja</span>
-                                    <span>$20</span>
+                                    <span>$22</span>
                                 </div>
                                 <div class="text-wood/75 py-1">
                                     <span class="block text-[10px] uppercase opacity-80">T. Media</span>
@@ -2369,27 +573,24 @@
                             <i class="fa-solid fa-tags"></i> Tarifas Especiales ($ USD):
                         </div>
                         <div class="flex flex-wrap items-center justify-between gap-2 text-wood">
-                            <span>• <strong>Persona Única (1 PAX):</strong> $15.00 USD</span>
-                            
+                            <span>• <strong>Persona Única (1 PAX • -45%):</strong> $16.50 USD</span>
                         </div>
                     </div>
                 
 
-                            <div class="flex flex-wrap gap-2">
-                                <span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
+                            <div class="flex flex-wrap gap-2"><span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
                                 <i class="fa-solid fa-wifi text-terracotta"></i> Wi-Fi
                             </span><span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
                                 <i class="fa-solid fa-shower text-terracotta"></i> Agua caliente 24/7
                             </span><span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
-                                <i class="fa-solid fa-check text-terracotta"></i> Terraza
+                                <i class="fa-solid fa-tree text-terracotta"></i> Terraza
                             </span><span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
                                 <i class="fa-solid fa-fire text-terracotta"></i> Chimenea
                             </span><span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
                                 <i class="fa-solid fa-fire text-terracotta"></i> Calefacción portátil
                             </span><span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
                                 <i class="fa-solid fa-mountain-sun text-terracotta"></i> Terraza pequeña con vista superior al pueblo..
-                            </span>
-                            </div>
+                            </span></div>
                         </div>
                     </div>
 
@@ -2471,9 +672,8 @@
 
                             
 
-                            <div class="flex flex-wrap gap-2">
-                                <span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
-                                <i class="fa-solid fa-check text-terracotta"></i> Hasta 6 Pax
+                            <div class="flex flex-wrap gap-2"><span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
+                                <i class="fa-solid fa-user-group text-terracotta"></i> Hasta 6 Pax
                             </span><span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
                                 <i class="fa-solid fa-utensils text-terracotta"></i> Cocina equipada
                             </span><span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
@@ -2482,8 +682,7 @@
                                 <i class="fa-solid fa-wifi text-terracotta"></i> Wi-Fi
                             </span><span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
                                 <i class="fa-solid fa-mountain-sun text-terracotta"></i> Vista Frontal Troncal 7.
-                            </span>
-                            </div>
+                            </span></div>
                         </div>
                     </div>
 
@@ -2565,11 +764,10 @@
 
                             
 
-                            <div class="flex flex-wrap gap-2">
-                                <span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
-                                <i class="fa-solid fa-check text-terracotta"></i> Hasta 5 Pax
+                            <div class="flex flex-wrap gap-2"><span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
+                                <i class="fa-solid fa-user-group text-terracotta"></i> Hasta 5 Pax
                             </span><span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
-                                <i class="fa-solid fa-check text-terracotta"></i> Ambiente Silencioso
+                                <i class="fa-solid fa-moon text-terracotta"></i> Ambiente Silencioso
                             </span><span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
                                 <i class="fa-solid fa-utensils text-terracotta"></i> Cocina equipada
                             </span><span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
@@ -2578,8 +776,7 @@
                                 <i class="fa-solid fa-wifi text-terracotta"></i> Wi-Fi
                             </span><span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
                                 <i class="fa-solid fa-fire text-terracotta"></i> Terraza y  Chimenea
-                            </span>
-                            </div>
+                            </span></div>
                         </div>
                     </div>
 
@@ -2680,9 +877,9 @@
                         </button>
                     </div>
                 </div><div class="group relative h-72 rounded-3xl overflow-hidden shadow-warm border border-wood/10 bg-wood cursor-pointer">
-                    <img src="https://i.postimg.cc/8566HqwK/5.jpg" alt="Centenario" onclick="openLightboxByIndex(2)" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onerror="this.src='https://placehold.co/800x600/234233/F7F3EB?text=Galeria+Casa+del+Frio'">
+                    <img src="https://i.postimg.cc/fThxHTGb/4.jpg" alt="Pasillo" onclick="openLightboxByIndex(2)" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onerror="this.src='https://placehold.co/800x600/234233/F7F3EB?text=Galeria+Casa+del+Frio'">
                     <div onclick="openLightboxByIndex(2)" class="absolute inset-0 bg-gradient-to-t from-wood/90 via-wood/20 to-transparent opacity-80 group-hover:opacity-95 transition-opacity flex items-end p-6">
-                        <p class="text-parchment font-medium text-sm leading-snug">Centenario</p>
+                        <p class="text-parchment font-medium text-sm leading-snug">Pasillo</p>
                     </div>
                     <div class="hidden admin-only absolute top-3 right-3 gap-2">
                         <button type="button" onclick="deleteGalleryPhoto(2)" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-xl shadow text-xs font-bold flex items-center gap-1 cursor-pointer">
@@ -2690,9 +887,9 @@
                         </button>
                     </div>
                 </div><div class="group relative h-72 rounded-3xl overflow-hidden shadow-warm border border-wood/10 bg-wood cursor-pointer">
-                    <img src="https://i.postimg.cc/fThxHTGb/4.jpg" alt="Pasillo" onclick="openLightboxByIndex(3)" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onerror="this.src='https://placehold.co/800x600/234233/F7F3EB?text=Galeria+Casa+del+Frio'">
+                    <img src="https://i.postimg.cc/Gmdxphzm/3.jpg" alt="Mesas" onclick="openLightboxByIndex(3)" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onerror="this.src='https://placehold.co/800x600/234233/F7F3EB?text=Galeria+Casa+del+Frio'">
                     <div onclick="openLightboxByIndex(3)" class="absolute inset-0 bg-gradient-to-t from-wood/90 via-wood/20 to-transparent opacity-80 group-hover:opacity-95 transition-opacity flex items-end p-6">
-                        <p class="text-parchment font-medium text-sm leading-snug">Pasillo</p>
+                        <p class="text-parchment font-medium text-sm leading-snug">Mesas</p>
                     </div>
                     <div class="hidden admin-only absolute top-3 right-3 gap-2">
                         <button type="button" onclick="deleteGalleryPhoto(3)" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-xl shadow text-xs font-bold flex items-center gap-1 cursor-pointer">
@@ -2700,9 +897,9 @@
                         </button>
                     </div>
                 </div><div class="group relative h-72 rounded-3xl overflow-hidden shadow-warm border border-wood/10 bg-wood cursor-pointer">
-                    <img src="https://i.postimg.cc/Gmdxphzm/3.jpg" alt="Mesas" onclick="openLightboxByIndex(4)" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onerror="this.src='https://placehold.co/800x600/234233/F7F3EB?text=Galeria+Casa+del+Frio'">
+                    <img src="https://i.postimg.cc/Hsft198T/1.jpg" alt="Frond" onclick="openLightboxByIndex(4)" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onerror="this.src='https://placehold.co/800x600/234233/F7F3EB?text=Galeria+Casa+del+Frio'">
                     <div onclick="openLightboxByIndex(4)" class="absolute inset-0 bg-gradient-to-t from-wood/90 via-wood/20 to-transparent opacity-80 group-hover:opacity-95 transition-opacity flex items-end p-6">
-                        <p class="text-parchment font-medium text-sm leading-snug">Mesas</p>
+                        <p class="text-parchment font-medium text-sm leading-snug">Frond</p>
                     </div>
                     <div class="hidden admin-only absolute top-3 right-3 gap-2">
                         <button type="button" onclick="deleteGalleryPhoto(4)" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-xl shadow text-xs font-bold flex items-center gap-1 cursor-pointer">
@@ -2710,26 +907,84 @@
                         </button>
                     </div>
                 </div><div class="group relative h-72 rounded-3xl overflow-hidden shadow-warm border border-wood/10 bg-wood cursor-pointer">
-                    <img src="https://i.postimg.cc/Hsft198T/1.jpg" alt="Frond" onclick="openLightboxByIndex(5)" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onerror="this.src='https://placehold.co/800x600/234233/F7F3EB?text=Galeria+Casa+del+Frio'">
+                    <img src="https://i.postimg.cc/T2597sh4/2.jpg" alt="Restaurante" onclick="openLightboxByIndex(5)" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onerror="this.src='https://placehold.co/800x600/234233/F7F3EB?text=Galeria+Casa+del+Frio'">
                     <div onclick="openLightboxByIndex(5)" class="absolute inset-0 bg-gradient-to-t from-wood/90 via-wood/20 to-transparent opacity-80 group-hover:opacity-95 transition-opacity flex items-end p-6">
-                        <p class="text-parchment font-medium text-sm leading-snug">Frond</p>
+                        <p class="text-parchment font-medium text-sm leading-snug">Restaurante</p>
                     </div>
                     <div class="hidden admin-only absolute top-3 right-3 gap-2">
                         <button type="button" onclick="deleteGalleryPhoto(5)" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-xl shadow text-xs font-bold flex items-center gap-1 cursor-pointer">
                             <i class="fa-solid fa-trash"></i> Quitar
                         </button>
                     </div>
-                </div><div class="group relative h-72 rounded-3xl overflow-hidden shadow-warm border border-wood/10 bg-wood cursor-pointer">
-                    <img src="https://i.postimg.cc/T2597sh4/2.jpg" alt="Restaurante" onclick="openLightboxByIndex(6)" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onerror="this.src='https://placehold.co/800x600/234233/F7F3EB?text=Galeria+Casa+del+Frio'">
-                    <div onclick="openLightboxByIndex(6)" class="absolute inset-0 bg-gradient-to-t from-wood/90 via-wood/20 to-transparent opacity-80 group-hover:opacity-95 transition-opacity flex items-end p-6">
-                        <p class="text-parchment font-medium text-sm leading-snug">Restaurante</p>
-                    </div>
-                    <div class="hidden admin-only absolute top-3 right-3 gap-2">
-                        <button type="button" onclick="deleteGalleryPhoto(6)" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-xl shadow text-xs font-bold flex items-center gap-1 cursor-pointer">
-                            <i class="fa-solid fa-trash"></i> Quitar
-                        </button>
-                    </div>
                 </div></div>
+
+        <!-- Enlace a Galería Completa en Google Maps -->
+        <div class="mt-10 max-w-5xl mx-auto">
+            <div class="bg-parchmentDark/90 border border-wood/15 rounded-3xl p-6 sm:p-7 shadow-warm flex flex-col sm:flex-row items-center justify-between gap-5">
+                <div class="flex items-center gap-4 text-center sm:text-left flex-col sm:flex-row">
+                    <div class="w-14 h-14 rounded-2xl bg-forest text-terracotta-light flex items-center justify-center text-2xl flex-shrink-0 shadow-md">
+                        <i class="fa-solid fa-images"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-serif text-xl sm:text-2xl font-bold text-wood leading-snug" data-editable="true" data-key="galleryMapsTitle">¿Quieres ver más fotos?</h3>
+                        <p class="text-wood/80 text-sm sm:text-base mt-1" data-editable="true" data-key="galleryMapsDesc">Para ver nuestra galería completa y actualizada, revisa nuestro perfil en Google Maps.</p>
+                    </div>
+                </div>
+                <a href="https://maps.app.goo.gl/cDfgJa9dVQGmfUzG8" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto flex-shrink-0 bg-terracotta hover:bg-terracotta-hover text-white font-bold text-sm sm:text-base px-6 py-3.5 rounded-2xl shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 inline-flex items-center justify-center gap-2.5">
+                    <i class="fa-solid fa-location-dot"></i>
+                    <span data-editable="true" data-key="galleryMapsCta">Ver galería en Google Maps</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-xs opacity-85"></i>
+                </a>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             5.5 PUBLICIDAD TIKTOK (TAMAÑO MEDIO)
+             ========================================== -->
+        <div class="mt-14 max-w-5xl mx-auto">
+            <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#160A08] via-wood to-[#182E23] text-parchment p-7 sm:p-10 shadow-warm-lg border border-terracotta-light/30">
+                <!-- Decorative TikTok Neon Accents -->
+                <div class="pointer-events-none absolute -top-16 -right-16 w-56 h-56 rounded-full bg-[#25F4EE]/15 blur-3xl"></div>
+                <div class="pointer-events-none absolute -bottom-16 -left-16 w-56 h-56 rounded-full bg-[#FE2C55]/20 blur-3xl"></div>
+
+                <div class="relative z-10 flex flex-col md:flex-row items-center justify-between gap-7">
+                    <!-- Left: Icon, Handle & Copy -->
+                    <div class="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-5 flex-1">
+                        <a href="https://www.tiktok.com/@posadacasadelfrio" target="_blank" rel="noopener noreferrer" aria-label="TikTok Posada Casa del Frío" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-black/80 border border-white/15 flex items-center justify-center flex-shrink-0 shadow-xl hover:scale-105 transition-transform">
+                            <i class="fa-brands fa-tiktok text-white text-3xl sm:text-4xl tiktok-icon-shadow"></i>
+                        </a>
+
+                        <div class="space-y-2.5">
+                            <div class="inline-flex items-center gap-2 bg-black/50 border border-white/15 px-3 py-1 rounded-full text-xs font-bold tracking-wide">
+                                <span class="w-2 h-2 rounded-full bg-[#FE2C55] animate-pulse"></span>
+                                <span class="text-[#25F4EE]">TikTok Oficial</span>
+                                <span class="text-parchment/80">• @posadacasadelfrio</span>
+                            </div>
+
+                            <h3 class="font-serif text-2xl sm:text-3xl font-bold text-parchment leading-tight" data-editable="true" data-key="tiktokTitle">¡Mira la Posada Casa del Frío en video!</h3>
+
+                            <p class="text-parchment/85 text-sm sm:text-base leading-relaxed max-w-xl" data-editable="true" data-key="tiktokDesc">Recorridos reales por nuestras habitaciones, amaneceres entre la neblina, chimenea encendida y el ambiente del páramo en San Rafael de Mucuchíes.</p>
+
+                            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1 text-[11px] font-semibold text-parchment/90">
+                                <span class="bg-white/10 border border-white/10 px-2.5 py-1 rounded-full"><i class="fa-solid fa-video text-[#25F4EE] mr-1"></i>Tours de habitaciones</span>
+                                <span class="bg-white/10 border border-white/10 px-2.5 py-1 rounded-full"><i class="fa-solid fa-cloud-sun text-terracotta-light mr-1"></i>Clima en el páramo</span>
+                                <span class="bg-white/10 border border-white/10 px-2.5 py-1 rounded-full"><i class="fa-solid fa-fire text-[#FE2C55] mr-1"></i>Chimenea y ambiente</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Eye-Catching CTA Button -->
+                    <div class="flex flex-col items-center gap-2 flex-shrink-0 w-full md:w-auto">
+                        <a href="https://www.tiktok.com/@posadacasadelfrio" target="_blank" rel="noopener noreferrer" class="tiktok-btn-glow w-full md:w-auto bg-black hover:bg-neutral-900 text-white font-bold text-sm sm:text-base px-7 py-4 rounded-2xl inline-flex items-center justify-center gap-3 cursor-pointer">
+                            <i class="fa-brands fa-tiktok text-xl tiktok-icon-shadow"></i>
+                            <span data-editable="true" data-key="tiktokCta">Seguir en TikTok</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square text-xs text-white/75"></i>
+                        </a>
+                        <span class="text-[11px] text-parchment/65 font-medium">tiktok.com/@posadacasadelfrio</span>
+                    </div>
+                </div>
+            </div>
+        </div>
     </section>
 
     <!-- ==========================================
@@ -2874,15 +1129,6 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-4 bg-parchmentDark/70 p-4 rounded-2xl border border-wood/10">
-                        <div class="w-12 h-12 rounded-xl bg-wood text-terracotta-light flex items-center justify-center text-xl flex-shrink-0">
-                            <i class="fa-regular fa-envelope"></i>
-                        </div>
-                        <div>
-                            <span class="text-xs uppercase tracking-wider font-bold text-wood/60 block">Correo Electrónico</span>
-                            <span class="text-sm sm:text-base font-semibold text-wood" data-editable="true" data-key="contactEmail">posadacasadelfrio@gmail.com</span>
-                        </div>
-                    </div>
                 </div>
             </div>
 
@@ -2904,24 +1150,24 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label for="check-in" class="block text-xs font-bold uppercase tracking-wider text-wood/80 mb-2">Fecha de entrada *</label>
-                                <input type="date" id="check-in" required="" class="w-full px-4 py-3 rounded-xl bg-parchment/60 border border-wood/20 focus:border-terracotta focus:bg-white focus:outline-none text-wood font-medium" min="2026-12-08">
+                                <input type="date" id="check-in" required="" class="w-full px-4 py-3 rounded-xl bg-parchment/60 border border-wood/20 focus:border-terracotta focus:bg-white focus:outline-none text-wood font-medium" min="2026-12-09">
                             </div>
                             <div>
                                 <label for="check-out" class="block text-xs font-bold uppercase tracking-wider text-wood/80 mb-2">Fecha de salida *</label>
-                                <input type="date" id="check-out" required="" class="w-full px-4 py-3 rounded-xl bg-parchment/60 border border-wood/20 focus:border-terracotta focus:bg-white focus:outline-none text-wood font-medium" min="2026-12-09">
+                                <input type="date" id="check-out" required="" class="w-full px-4 py-3 rounded-xl bg-parchment/60 border border-wood/20 focus:border-terracotta focus:bg-white focus:outline-none text-wood font-medium" min="2026-12-30">
                             </div>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label for="guest-count" class="block text-xs font-bold uppercase tracking-wider text-wood/80 mb-2">Número de huéspedes *</label>
-                                <select id="guest-count" required="" onchange="updateBookingQuote()" class="w-full px-4 py-3 rounded-xl bg-parchment/60 border border-wood/20 focus:border-terracotta focus:bg-white focus:outline-none text-wood font-medium">
-                                    <option value="1 Huésped (Tarifa 1 PAX si aplica)">1 Huésped (Individual)</option>
-                                    <option value="2 Huéspedes (Pareja)" selected="">2 Huéspedes (Pareja)</option>
+                                <select id="guest-count" required="" onchange="handleGuestCountChange()" class="w-full px-4 py-3 rounded-xl bg-parchment/60 border border-wood/20 focus:border-terracotta focus:bg-white focus:outline-none text-wood font-medium">
+                                    <option value="1 Huésped">1 Huésped</option>
+                                    <option value="2 Huéspedes" selected="">2 Huéspedes</option>
                                     <option value="3 Huéspedes">3 Huéspedes</option>
-                                    <option value="4 Huéspedes (Familiar)">4 Huéspedes (Familiar)</option>
-                                    <option value="5 Huéspedes (Capacidad Máx. Estudio Frontal)">5 Huéspedes</option>
-                                    <option value="Estadia Express (2 PAX - 3 Horas)">Estadía Express (2 PAX - 3 Horas en El Ático)</option>
+                                    <option value="4 Huéspedes">4 Huéspedes</option>
+                                    <option value="5 Huéspedes">5 Huéspedes</option>
+                                    <option value="6 Huéspedes">6 Huéspedes</option>
                                 </select>
                             </div>
                             <div>
@@ -2935,15 +1181,19 @@
                             <div class="flex items-center justify-between border-b border-wood/10 pb-2">
                                 <span class="font-bold text-wood flex items-center gap-1.5">
                                     <i class="fa-solid fa-calculator text-terracotta"></i>
-                                    Total estimado (<span id="quote-nights">2</span> noches • <span id="quote-season">Temporada Alta</span>):
+                                    Total estimado (<span id="quote-nights">1</span> noches • <span id="quote-season">Temporada Alta</span>):
                                 </span>
-                                <span id="quote-total-usd" class="font-serif text-xl font-bold text-wood">$60.00 USD</span>
+                                <span id="quote-total-usd" class="font-serif text-xl font-bold text-wood">$30.00 USD</span>
                             </div>
                             <div class="flex flex-wrap items-center justify-between text-wood/80 gap-2 pt-0.5">
                                 <span>Tarifa por noche aplicada: <strong id="quote-nightly-usd" class="text-wood">$30.00 USD</strong></span>
                                 <span class="bg-forest text-parchment px-3 py-1 rounded-lg font-bold">
-                                    Abono para confirmar (<span id="quote-deposit-pct">30</span>%): <span id="quote-deposit-usd">$18.00 USD</span>
+                                    Abono para confirmar (<span id="quote-deposit-pct">30</span>%): <span id="quote-deposit-usd">$9.00 USD</span>
                                 </span>
+                            </div>
+                            <div id="quote-earlybird-badge" class="hidden mt-2 p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-semibold flex items-start gap-2 leading-relaxed">
+                                <i class="fa-solid fa-tag text-emerald-700 mt-0.5 flex-shrink-0"></i>
+                                <span id="quote-earlybird-text"></span>
                             </div>
                         </div>
 
@@ -3007,10 +1257,13 @@
                     <p class="text-sm text-parchment/80">
                         ¿Viajas en familia, en pareja o en ruta de mototurismo por los Andes? Escríbenos directamente:
                     </p>
-                    <div class="flex items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-3">
                         <button type="button" onclick="openDirectWhatsApp('Hola Posada Casa del Frío, quisiera información para hospedarme con ustedes.')" class="bg-forest hover:bg-forest-light text-white text-sm font-semibold px-5 py-3 rounded-xl flex items-center gap-2 transition shadow cursor-pointer">
                             <i class="fa-brands fa-whatsapp text-lg"></i> WhatsApp Directo
                         </button>
+                        <a href="https://www.tiktok.com/@posadacasadelfrio" target="_blank" rel="noopener noreferrer" class="bg-black hover:bg-neutral-900 text-white text-sm font-semibold px-5 py-3 rounded-xl flex items-center gap-2 transition shadow border border-white/15">
+                            <i class="fa-brands fa-tiktok text-base tiktok-icon-shadow"></i> TikTok
+                        </a>
                     </div>
                 </div>
             </div>
@@ -3116,10 +1369,10 @@
                     <div>
                         <label class="text-[11px] text-wood/60 font-bold uppercase block">Modo de Temporada Activa (Hoja POSADA)</label>
                         <select id="cm-season-select" onchange="updateMasterParamsFromInputs()" class="mt-1 w-full font-bold text-sm text-terracotta bg-parchment/70 px-3 py-2 rounded-xl border border-wood/20">
-                            <option value="Alta" selected="">Temporada Alta (Predeterminada al inicio)</option>
+                            <option value="Auto" selected="">Automática según Calendario (Predeterminada al inicio)</option>
+                            <option value="Alta">Temporada Alta</option>
                             <option value="Media">Temporada Media</option>
                             <option value="Baja">Temporada Baja</option>
-                            <option value="Auto">Automática según Calendario (15 lapsos del año)</option>
                         </select>
                     </div>
                     <div>
@@ -3147,7 +1400,6 @@
                                     <th class="p-3 font-bold text-right bg-terracotta/10">Temp. Media ($ USD)</th>
                                     <th class="p-3 font-bold text-right">Temp. Baja ($ USD)</th>
                                     <th class="p-3 font-bold text-right">1 PAX (-45% USD)</th>
-                                    <th class="p-3 font-bold text-right">Express 3H (-60% USD)</th>
                                     <th class="p-3 font-bold text-right text-forest">Monto Actual ($ USD)</th>
                                 </tr>
                             </thead>
@@ -3163,13 +1415,10 @@
                         <input type="number" step="0.01" value="25" onchange="updateRoomRateFromTable(0, 'priceMid', this.value)" class="w-20 text-right font-bold text-terracotta bg-white border border-terracotta/40 rounded-lg py-1 px-2">
                     </td>
                     <td class="p-3 text-right">
-                        <input type="number" step="0.01" value="20" onchange="updateRoomRateFromTable(0, 'priceLow', this.value)" class="w-20 text-right font-semibold bg-parchment/70 border border-wood/20 rounded-lg py-1 px-2">
+                        <input type="number" step="0.01" value="22" onchange="updateRoomRateFromTable(0, 'priceLow', this.value)" class="w-20 text-right font-semibold bg-parchment/70 border border-wood/20 rounded-lg py-1 px-2">
                     </td>
                     <td class="p-3 text-right">
-                        <input type="number" step="0.01" placeholder="n/a" value="15.4" onchange="updateRoomRateFromTable(0, 'price1Pax', this.value)" class="w-20 text-right text-wood/80 bg-parchment/70 border border-wood/20 rounded-lg py-1 px-2">
-                    </td>
-                    <td class="p-3 text-right">
-                        <input type="number" step="0.01" placeholder="n/a" value="11.2" onchange="updateRoomRateFromTable(0, 'priceExpress', this.value)" class="w-20 text-right text-wood/80 bg-parchment/70 border border-wood/20 rounded-lg py-1 px-2">
+                        <span class="inline-block font-bold text-terracotta bg-terracotta/10 px-2.5 py-1 rounded-lg" title="Calculado automáticamente (-45% sobre Temporada Alta)">$16.50 USD</span>
                     </td>
                     <td class="p-3 text-right font-bold text-forest text-sm">$30.00 USD</td>
                 </tr><tr>
@@ -3187,10 +1436,7 @@
                         <input type="number" step="0.01" value="30" onchange="updateRoomRateFromTable(1, 'priceLow', this.value)" class="w-20 text-right font-semibold bg-parchment/70 border border-wood/20 rounded-lg py-1 px-2">
                     </td>
                     <td class="p-3 text-right">
-                        <input type="number" step="0.01" placeholder="n/a" value="" onchange="updateRoomRateFromTable(1, 'price1Pax', this.value)" class="w-20 text-right text-wood/80 bg-parchment/70 border border-wood/20 rounded-lg py-1 px-2">
-                    </td>
-                    <td class="p-3 text-right">
-                        <input type="number" step="0.01" placeholder="n/a" value="" onchange="updateRoomRateFromTable(1, 'priceExpress', this.value)" class="w-20 text-right text-wood/80 bg-parchment/70 border border-wood/20 rounded-lg py-1 px-2">
+                        <span class="text-wood/40 font-semibold" title="Solo aplica para El Ático">n/a</span>
                     </td>
                     <td class="p-3 text-right font-bold text-forest text-sm">$40.00 USD</td>
                 </tr><tr>
@@ -3208,10 +1454,7 @@
                         <input type="number" step="0.01" value="35" onchange="updateRoomRateFromTable(2, 'priceLow', this.value)" class="w-20 text-right font-semibold bg-parchment/70 border border-wood/20 rounded-lg py-1 px-2">
                     </td>
                     <td class="p-3 text-right">
-                        <input type="number" step="0.01" placeholder="n/a" value="" onchange="updateRoomRateFromTable(2, 'price1Pax', this.value)" class="w-20 text-right text-wood/80 bg-parchment/70 border border-wood/20 rounded-lg py-1 px-2">
-                    </td>
-                    <td class="p-3 text-right">
-                        <input type="number" step="0.01" placeholder="n/a" value="" onchange="updateRoomRateFromTable(2, 'priceExpress', this.value)" class="w-20 text-right text-wood/80 bg-parchment/70 border border-wood/20 rounded-lg py-1 px-2">
+                        <span class="text-wood/40 font-semibold" title="Solo aplica para El Ático">n/a</span>
                     </td>
                     <td class="p-3 text-right font-bold text-forest text-sm">$45.00 USD</td>
                 </tr></tbody>
@@ -3383,19 +1626,13 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                        <label class="block text-xs font-bold text-wood mb-1">1 PAX (USD o vacío)</label>
-                        <input type="number" step="0.01" id="edit-room-1pax" placeholder="Ej. 15.40" class="w-full px-3 py-2 rounded-xl bg-white border border-wood/20">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-wood mb-1">Express 3H (USD o vacío)</label>
-                        <input type="number" step="0.01" id="edit-room-express" placeholder="Ej. 11.20" class="w-full px-3 py-2 rounded-xl bg-white border border-wood/20">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-wood mb-1">Etiqueta Destacada</label>
-                        <input type="text" id="edit-room-badge" placeholder="Ej. Vista al Páramo" class="w-full px-3 py-2 rounded-xl bg-white border border-wood/20">
-                    </div>
+                <div>
+                    <label class="block text-xs font-bold text-wood mb-1">Etiqueta Destacada</label>
+                    <input type="text" id="edit-room-badge" placeholder="Ej. Vista al Páramo" class="w-full px-3 py-2 rounded-xl bg-white border border-wood/20">
+                </div>
+                <div id="edit-room-1pax-info" class="hidden bg-terracotta/10 border border-terracotta/25 rounded-xl px-3.5 py-2.5 text-xs text-wood flex items-center gap-2">
+                    <i class="fa-solid fa-percent text-terracotta"></i>
+                    <span><strong>Tarifa Individual (1 PAX):</strong> se calcula automáticamente con <strong>45% de descuento</strong> sobre la tarifa de la temporada activa (exclusivo de El Ático).</span>
                 </div>
 
                 <div>
@@ -3408,9 +1645,37 @@
                     <textarea id="edit-room-desc" rows="2" required="" class="w-full px-3.5 py-2 rounded-xl bg-white border border-wood/20"></textarea>
                 </div>
 
-                <div>
-                    <label class="block font-bold text-wood mb-1">Comodidades (separadas por coma)</label>
-                    <input type="text" id="edit-room-amenities" placeholder="Wi-Fi, Agua caliente 24/7, Cobijas, Estacionamiento" class="w-full px-3.5 py-2 rounded-xl bg-white border border-wood/20">
+                <!-- Viñetas / Comodidades Visual Manager -->
+                <div class="bg-parchmentDark/70 p-4 rounded-2xl border border-wood/15 space-y-3">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <label class="block font-bold text-wood">Viñetas / Comodidades</label>
+                        <button type="button" onclick="clearModalAmenities()" class="text-[11px] font-bold text-red-700 hover:underline cursor-pointer">
+                            <i class="fa-solid fa-trash-can mr-1"></i>Quitar todas
+                        </button>
+                    </div>
+                    <div id="edit-room-amenities-list" class="flex flex-wrap gap-2 min-h-[32px]"></div>
+                    <div class="flex flex-col sm:flex-row gap-2 pt-1">
+                        <select id="new-amenity-icon" class="px-2.5 py-2 rounded-xl bg-white border border-wood/20 text-xs font-semibold text-wood cursor-pointer">
+                            <option value="auto">Ícono auto</option>
+                            <option value="fa-check">✓ Check</option>
+                            <option value="fa-wifi">📶 Wi-Fi</option>
+                            <option value="fa-shower">🚿 Agua caliente</option>
+                            <option value="fa-utensils">🍴 Cocina</option>
+                            <option value="fa-fire">🔥 Chimenea / Calor</option>
+                            <option value="fa-mountain-sun">⛰️ Vista / Páramo</option>
+                            <option value="fa-user-group">👥 Capacidad / Pax</option>
+                            <option value="fa-bed">🛏️ Camas</option>
+                            <option value="fa-car-side">🚗 Estacionamiento</option>
+                            <option value="fa-mug-hot">☕ Desayuno / Café</option>
+                            <option value="fa-tree">🌲 Terraza / Jardín</option>
+                            <option value="fa-moon">🌙 Silencio / Noche</option>
+                            <option value="fa-paw">🐾 Mascotas</option>
+                        </select>
+                        <input type="text" id="new-amenity-text" placeholder="Ej. Hasta 6 Pax, Cocina equipada..." onkeydown="if(event.key==='Enter'){event.preventDefault();addModalAmenity();}" class="flex-1 px-3 py-2 rounded-xl bg-white border border-wood/20 text-xs">
+                        <button type="button" onclick="addModalAmenity()" class="bg-forest hover:bg-forest-light text-white px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap">
+                            <i class="fa-solid fa-plus mr-1"></i>Añadir viñeta
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Photo Management inside Room Modal -->
@@ -3484,10 +1749,10 @@
                 <div>
                     <label for="setting-default-season" class="block font-bold text-wood mb-1">Temporada predeterminada al entrar a la página</label>
                     <select id="setting-default-season" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-wood/20 font-bold text-terracotta">
+                        <option value="Auto" selected="">Automática según Calendario</option>
                         <option value="Alta">Temporada Alta</option>
                         <option value="Media">Temporada Media</option>
                         <option value="Baja">Temporada Baja</option>
-                        <option value="Auto">Automática según Calendario</option>
                     </select>
                     <p class="text-xs text-wood/60 mt-1">Define qué tarifa se mostrará seleccionada apenas cargue el sitio.</p>
                 </div>
@@ -3651,6 +1916,7 @@
         const ADMIN_PASSWORD_SECRET = 'posadaprecios2026';
         let isAdminMode = false;
         let currentModalPhotos = [];
+        let currentModalAmenities = [];
         let guestSelectedSeason = null;
         let toastTimeout = null;
 
@@ -3770,10 +2036,10 @@ Lapso de Tiempo,Temporada,,,,,,
 16 al 28 de Febrero,Alta,,,,,,
 01 al 20 de Marzo,Media,,,,,,
 21 de Marzo al 05 de Abril,Alta,,,PRECIO POR NOCHE USD,,,,
-06 de Abril al 31 de Mayo,Baja,,,Habitaciones,Pax,Temporada Alta,Temporada Media,Temporada Baja,Monto Actual,Persona Unica (1PAX) (45%),Express (2PAX 3H) (60%)
-01 al 30 de Junio,Baja,,,El Atico,3,35,28,22,28,15.40,11.20
-01 al 20 de Julio,Media,,,Apartamento Estudio Frontal,5,40,38,35,38,n/a,n/a
-21 de Julio al 25 de Agosto,Alta,,,Apartamento Estudio Trasero,4,45,46,38,46,n/a,n/a
+06 de Abril al 31 de Mayo,Baja,,,Habitaciones,Pax,Temporada Alta,Temporada Media,Temporada Baja,Monto Actual,Persona Unica (1PAX) (45%)
+01 al 30 de Junio,Baja,,,El Atico,3,35,28,22,28,15.40
+01 al 20 de Julio,Media,,,Apartamento Estudio Frontal,5,40,38,35,38,n/a
+21 de Julio al 25 de Agosto,Alta,,,Apartamento Estudio Trasero,4,45,46,38,46,n/a
 26 de Agosto al 15 de Septiembre,Media,,,,,,,
 16 de Septiembre al 31 de Octubre,Baja,,,Porcentaje para confirmar la reserva,,,,
 01 al 20 de Noviembre,Media,,,30%,,,,
@@ -3783,9 +2049,9 @@ Lapso de Tiempo,Temporada,,,,,,
         const ROOM_ENRICHMENT_PRESETS = {
             'El Atico': {
                 displayName: 'El Ático',
-                badge: 'Tarifa 1 PAX y Express Disponibles',
+                badge: 'Descuento Especial por 1 PAX',
                 capacityText: 'Hasta 3 Huéspedes • Nivel Superior Acogedor',
-                description: 'Refugio íntimo bajo techos de madera machihembrada con vista panorámica hacia San Rafael de Mucuchíes. Equipado con cobijas andinas, agua caliente continua y opción de tarifa individual (1 PAX) o estadía Express.',
+                description: 'Refugio íntimo bajo techos de madera machihembrada con vista panorámica hacia San Rafael de Mucuchíes. Equipado con cobijas andinas, agua caliente continua y opción de tarifa individual (1 PAX).',
                 amenities: ['Wi-Fi', 'Agua caliente 24/7', 'Cobijas', 'Vista al páramo', 'Estacionamiento privado'],
                 photos: [
                     'https://i.postimg.cc/4NzgpBGX/1.jpg',
@@ -3923,8 +2189,6 @@ Lapso de Tiempo,Temporada,,,,,,
                         const priceMid = cleanNumber(row[colHab + 3]) || 0;
                         const priceLow = cleanNumber(row[colHab + 4]) || 0;
                         const priceCurrent = cleanNumber(row[colHab + 5]) || priceMid;
-                        const price1Pax = cleanNumber(row[colHab + 6]);
-                        const priceExpress = cleanNumber(row[colHab + 7]);
 
                         const preset = ROOM_ENRICHMENT_PRESETS[rawName] || {};
                         const prevRoom = existingRooms.find(er => er.rawSheetName === rawName || er.name === rawName || er.name === preset.displayName);
@@ -3939,8 +2203,6 @@ Lapso de Tiempo,Temporada,,,,,,
                             priceMid: priceMid,
                             priceLow: priceLow,
                             price: priceCurrent,
-                            price1Pax: price1Pax,
-                            priceExpress: priceExpress,
                             capacity: prevRoom ? prevRoom.capacity : (preset.capacityText || `Hasta ${pax} Huéspedes`),
                             description: prevRoom ? prevRoom.description : (preset.description || 'Espacio acogedor y equipado para el clima de montaña en San Rafael de Mucuchíes.'),
                             amenities: prevRoom ? prevRoom.amenities : (preset.amenities || ['Wi-Fi', 'Agua caliente', 'Cobijas', 'Estacionamiento']),
@@ -3993,9 +2255,10 @@ Lapso de Tiempo,Temporada,,,,,,
     "lastSyncTimestamp": "Sincronizado con CONTROL MAESTRO (Hoja POSADA - USD)",
     "masterParams": {
         "currentDate": "2026-11-14",
-        "activeSeason": "Alta",
+        "activeSeason": "Auto",
         "depositPercent": 30,
-        "defaultSeasonVersion": 2
+        "defaultSeasonVersion": 3,
+        "aticoRateVersion": 3
     },
     "seasonCalendar": [
         {
@@ -4108,8 +2371,13 @@ Lapso de Tiempo,Temporada,,,,,,
         "contactDesc": "Completa los datos de tu viaje y te responderemos de inmediato por WhatsApp para confirmar disponibilidad, tarifas especiales por grupo y todos los detalles para recibirte con café caliente.",
         "contactPhoneDisplay": "+58 (412) 240-9526",
         "contactHours": "Entrada: 2:00 PM • Salida: 12:00 PM (Flexible)",
-        "contactEmail": "posadacasadelfrio@gmail.com",
-        "footerBio": "Un rincón cálido en medio del páramo merideño. Tradición andina, arquitectura colonial y el descanso que mereces frente a las montañas más hermosas de Venezuela."
+        "footerBio": "Un rincón cálido en medio del páramo merideño. Tradición andina, arquitectura colonial y el descanso que mereces frente a las montañas más hermosas de Venezuela.",
+        "galleryMapsTitle": "¿Quieres ver más fotos?",
+        "galleryMapsDesc": "Para ver nuestra galería completa y actualizada, revisa nuestro perfil en Google Maps.",
+        "galleryMapsCta": "Ver galería en Google Maps",
+        "tiktokTitle": "¡Mira la Posada Casa del Frío en video!",
+        "tiktokDesc": "Recorridos reales por nuestras habitaciones, amaneceres entre la neblina, chimenea encendida y el ambiente del páramo en San Rafael de Mucuchíes.",
+        "tiktokCta": "Seguir en TikTok"
     },
     "rooms": [
         {
@@ -4118,10 +2386,8 @@ Lapso de Tiempo,Temporada,,,,,,
             "pax": 3,
             "priceHigh": 30,
             "priceMid": 25,
-            "priceLow": 20,
+            "priceLow": 22,
             "price": 25,
-            "price1Pax": 15,
-            "priceExpress": 0,
             "capacity": "Hasta 3 Huéspedes • ideal para parejas",
             "badge": "Descuento Especial por 1 PAX",
             "description": "Refugio íntimo en lo mas alto de la posada bajo techo de madera con vista panorámica hacia el pueblo perfecto para parejas ya sea solas o con niño/a. Equipado con cobijas andinas, agua caliente continua y opción de tarifa individual (1 PAX) para una persona que quiera una habitación amplia para el solo.",
@@ -4151,8 +2417,6 @@ Lapso de Tiempo,Temporada,,,,,,
             "priceMid": 35,
             "priceLow": 30,
             "price": 35,
-            "price1Pax": null,
-            "priceExpress": null,
             "capacity": "Hasta 6 Huéspedes • Perfecto para Grupos/Familias.",
             "badge": "Ideal Familias y Grupos",
             "description": "Apartamento estudio diseñado para familias o grupos con vista el frente de la posada hacia la carretera. Cuenta con área social, comedor, chimenea, calefacción portátil, camas confortables (3 Matrimoniales) con lencería contra el frío y su sobrado.",
@@ -4181,8 +2445,6 @@ Lapso de Tiempo,Temporada,,,,,,
             "priceMid": 40,
             "priceLow": 35,
             "price": 40,
-            "price1Pax": null,
-            "priceExpress": null,
             "capacity": "Hasta 5 Huéspedes • Vistas y Espacio",
             "badge": "Silencio y Confort Total",
             "description": "Apartamento tipo estudio diseñado para el descanso profundo, resguardado en la zona trasera de la posada  mirando hacia la montaña. Es un ambiente cálido familiar que quieren tener un espacio más tranquilo, con su chimenea, calefacción portátil, agua caliente y equipamiento completo para la cocina  también cuenta con una terraza para hacer asados o ver las estrellas de noche .",
@@ -4217,11 +2479,6 @@ Lapso de Tiempo,Temporada,,,,,,
             "caption": "Artesanía"
         },
         {
-            "id": "gal-1794713389304",
-            "url": "https://i.postimg.cc/8566HqwK/5.jpg",
-            "caption": "Centenario"
-        },
-        {
             "id": "gal-1794713260576",
             "url": "https://i.postimg.cc/fThxHTGb/4.jpg",
             "caption": "Pasillo"
@@ -4249,7 +2506,7 @@ Lapso de Tiempo,Temporada,,,,,,
 
         function getEffectiveSeason() {
             if (guestSelectedSeason) return guestSelectedSeason;
-            const configured = (appState.masterParams && appState.masterParams.activeSeason) || 'Alta';
+            const configured = (appState.masterParams && appState.masterParams.activeSeason) || 'Auto';
             if (configured === 'Auto') return detectSeasonFromDate(new Date());
             return configured;
         }
@@ -4258,6 +2515,73 @@ Lapso de Tiempo,Temporada,,,,,,
             if (season === 'Alta') return Number(room.priceHigh ?? room.price ?? 0);
             if (season === 'Baja') return Number(room.priceLow ?? room.price ?? 0);
             return Number(room.priceMid ?? room.price ?? 0);
+        }
+
+        function isAticoRoom(room) {
+            if (!room) return false;
+            const id = String(room.id || '').toLowerCase();
+            const name = String(room.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            return id === 'room-el-atico' || name.includes('atico');
+        }
+
+        function isEstudioFrontalRoom(room) {
+            if (!room) return false;
+            const id = String(room.id || '').toLowerCase();
+            const name = String(room.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            return id === 'room-apartamento-estudio-frontal' || name.includes('estudio frontal');
+        }
+
+        function getRoom1PaxPrice(room, season) {
+            if (!isAticoRoom(room)) return null;
+            const baseUsd = getRoomPriceForSeason(room, season);
+            return Number((baseUsd * 0.55).toFixed(2));
+        }
+
+        const SEASON_PRICE_RANK = { Baja: 1, Media: 2, Alta: 3 };
+
+        function getBookingSeasonInfo() {
+            const todaySeason = detectSeasonFromDate(new Date());
+            let checkInSeason = todaySeason;
+
+            const checkInEl = document.getElementById('check-in');
+            if (checkInEl && checkInEl.value) {
+                const parsedDate = new Date(checkInEl.value + 'T00:00:00');
+                if (!isNaN(parsedDate.getTime())) {
+                    checkInSeason = detectSeasonFromDate(parsedDate);
+                }
+            }
+
+            const todayRank = SEASON_PRICE_RANK[todaySeason] || 2;
+            const checkInRank = SEASON_PRICE_RANK[checkInSeason] || 2;
+
+            // Opción B: se aplica la temporada más económica entre la fecha actual y la fecha de entrada.
+            // Si hoy es más económica que la fecha de estadía, se congela la tarifa actual como incentivo de reserva anticipada.
+            if (todayRank < checkInRank) {
+                return {
+                    appliedSeason: todaySeason,
+                    todaySeason,
+                    checkInSeason,
+                    isEarlyBird: true
+                };
+            }
+
+            return {
+                appliedSeason: checkInSeason,
+                todaySeason,
+                checkInSeason,
+                isEarlyBird: false
+            };
+        }
+
+        function getBookingSeason() {
+            return getBookingSeasonInfo().appliedSeason;
+        }
+
+        function getSelectedGuestCount() {
+            const guestCountEl = document.getElementById('guest-count');
+            const val = guestCountEl ? guestCountEl.value : '';
+            const num = parseInt(val, 10);
+            return isNaN(num) ? 2 : num;
         }
 
         function toLocalDateInput(date) {
@@ -4289,6 +2613,7 @@ Lapso de Tiempo,Temporada,,,,,,
                         checkOutEl.value = minOut;
                     }
                 }
+                syncRoomSelectOptions();
                 updateBookingQuote();
             });
             checkOutEl.addEventListener('change', () => {
@@ -4306,14 +2631,14 @@ Lapso de Tiempo,Temporada,,,,,,
                 try {
                     const parsed = JSON.parse(saved);
                     const hasLegacyCalendar = Array.isArray(parsed.seasonCalendar) && parsed.seasonCalendar.some(r => 'interest' in r || 'month' in r);
-                    const needsSeasonDefaultUpgrade = !(parsed.masterParams && parsed.masterParams.defaultSeasonVersion >= 2);
+                    const needsSeasonDefaultUpgrade = !(parsed.masterParams && parsed.masterParams.defaultSeasonVersion >= 3);
                     const mergedMasterParams = {
                         ...defaultData.masterParams,
                         ...(parsed.masterParams || {})
                     };
                     if (needsSeasonDefaultUpgrade) {
                         mergedMasterParams.activeSeason = defaultData.masterParams.activeSeason;
-                        mergedMasterParams.defaultSeasonVersion = 2;
+                        mergedMasterParams.defaultSeasonVersion = 3;
                     }
                     appState = {
                         ...defaultData,
@@ -4321,6 +2646,20 @@ Lapso de Tiempo,Temporada,,,,,,
                         seasonCalendar: hasLegacyCalendar ? defaultData.seasonCalendar : (parsed.seasonCalendar || defaultData.seasonCalendar),
                         masterParams: mergedMasterParams
                     };
+                    const needsAticoRateUpgrade = !(parsed.masterParams && parsed.masterParams.aticoRateVersion >= 3);
+                    if (needsAticoRateUpgrade) {
+                        appState.masterParams.aticoRateVersion = 3;
+                    }
+                    if (Array.isArray(appState.rooms)) {
+                        appState.rooms.forEach(r => {
+                            if (!r) return;
+                            if ('priceExpress' in r) delete r.priceExpress;
+                            if ('price1Pax' in r) delete r.price1Pax;
+                            if (needsAticoRateUpgrade && isAticoRoom(r) && Number(r.priceLow) === 20) {
+                                r.priceLow = 22;
+                            }
+                        });
+                    }
                 } catch (e) {
                     console.error('Error cargando datos guardados:', e);
                 }
@@ -4369,7 +2708,7 @@ Lapso de Tiempo,Temporada,,,,,,
             document.getElementById('live-season-label').textContent = activeSeason;
             const adminSeasonSelect = document.getElementById('admin-default-season-select');
             if (adminSeasonSelect) {
-                adminSeasonSelect.value = (appState.masterParams && appState.masterParams.activeSeason) || 'Alta';
+                adminSeasonSelect.value = (appState.masterParams && appState.masterParams.activeSeason) || 'Auto';
             }
             document.getElementById('live-deposit-label').textContent = `${depositPct}%`;
 
@@ -4404,7 +2743,7 @@ Lapso de Tiempo,Temporada,,,,,,
 
         function setDefaultStartupSeason(season) {
             appState.masterParams.activeSeason = season || 'Alta';
-            appState.masterParams.defaultSeasonVersion = 2;
+            appState.masterParams.defaultSeasonVersion = 3;
             guestSelectedSeason = null;
             const cmSelect = document.getElementById('cm-season-select');
             if (cmSelect) cmSelect.value = appState.masterParams.activeSeason;
@@ -4423,12 +2762,53 @@ Lapso de Tiempo,Temporada,,,,,,
             showToast(`✅ Temporada al inicio cambiada a: ${labelMap[appState.masterParams.activeSeason] || appState.masterParams.activeSeason}`);
         }
 
+        function syncRoomSelectOptions() {
+            const select = document.getElementById('room-select');
+            if (!select) return;
+
+            const prevSelected = select.value;
+            const guestCount = getSelectedGuestCount();
+            const isIndividual = guestCount === 1;
+            const season = getBookingSeason();
+
+            let roomsToShow = appState.rooms;
+            if (guestCount === 1) {
+                roomsToShow = appState.rooms.filter(r => isAticoRoom(r));
+            } else if (guestCount === 6) {
+                roomsToShow = appState.rooms.filter(r => isEstudioFrontalRoom(r));
+            } else if (guestCount >= 4) {
+                roomsToShow = appState.rooms.filter(r => !isAticoRoom(r));
+            }
+
+            select.innerHTML = '';
+            roomsToShow.forEach(room => {
+                const opt = document.createElement('option');
+                opt.value = room.id;
+                if (isIndividual) {
+                    const pax1Usd = getRoom1PaxPrice(room, season);
+                    opt.textContent = `${room.name} ($${pax1Usd.toFixed(2)} USD / noche • 1 PAX -45%)`;
+                } else {
+                    const activeUsd = getRoomPriceForSeason(room, season);
+                    opt.textContent = `${room.name} ($${activeUsd} USD / noche)`;
+                }
+                select.appendChild(opt);
+            });
+
+            if (prevSelected && Array.from(select.options).some(o => o.value === prevSelected)) {
+                select.value = prevSelected;
+            } else if (select.options.length > 0) {
+                select.selectedIndex = 0;
+            }
+        }
+
+        function handleGuestCountChange() {
+            syncRoomSelectOptions();
+            updateBookingQuote();
+        }
+
         function renderRooms() {
             const container = document.getElementById('rooms-container');
-            const select = document.getElementById('room-select');
-            const prevSelected = select.value;
             container.innerHTML = '';
-            select.innerHTML = '';
 
             const season = getEffectiveSeason();
             const depositPct = Number(appState.masterParams.depositPercent || 30);
@@ -4437,40 +2817,39 @@ Lapso de Tiempo,Temporada,,,,,,
                 const activeUsd = getRoomPriceForSeason(room, season);
                 const depositUsd = (activeUsd * depositPct) / 100;
 
-                const opt = document.createElement('option');
-                opt.value = room.id;
-                opt.textContent = `${room.name} ($${activeUsd} USD / noche)`;
-                select.appendChild(opt);
-
                 const activePhoto = (room.photos && room.photos.length > 0)
                     ? room.photos[room.activePhotoIndex || 0]
                     : 'https://placehold.co/800x600/381811/F7F3EB?text=Habitacion';
 
-                const amenityPills = (room.amenities || []).map(am => {
-                    let icon = 'fa-check';
-                    const lower = am.toLowerCase();
-                    if (lower.includes('wi-fi') || lower.includes('wifi')) icon = 'fa-wifi';
-                    else if (lower.includes('agua')) icon = 'fa-shower';
-                    else if (lower.includes('chimenea') || lower.includes('calefacc') || lower.includes('cobija')) icon = 'fa-fire';
-                    else if (lower.includes('desayuno')) icon = 'fa-mug-hot';
-                    else if (lower.includes('vista') || lower.includes('páramo')) icon = 'fa-mountain-sun';
-                    else if (lower.includes('cocina')) icon = 'fa-utensils';
-                    else if (lower.includes('estacionamiento')) icon = 'fa-car-side';
-
+                const amenityPills = (room.amenities || []).map((am, amIdx) => {
+                    const item = normalizeAmenityItem(am);
+                    const removeBtn = isAdminMode
+                        ? `<button type="button" onclick="removeRoomAmenityInline('${room.id}', ${amIdx})" class="ml-1 text-wood/50 hover:text-red-600 transition cursor-pointer" title="Eliminar viñeta"><i class="fa-solid fa-xmark text-[10px]"></i></button>`
+                        : '';
                     return `<span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-parchmentDark text-wood px-3 py-1 rounded-full">
-                                <i class="fa-solid ${icon} text-terracotta"></i> ${am}
+                                <i class="fa-solid ${item.icon} text-terracotta"></i> ${escapeHtml(item.text)}${removeBtn}
                             </span>`;
                 }).join('');
 
-                const hasSpecialRates = (room.price1Pax !== null && room.price1Pax !== undefined) || (room.priceExpress !== null && room.priceExpress !== undefined);
+                const addAmenityInlineBtn = isAdminMode
+                    ? `<button type="button" onclick="openRoomModal('${room.id}', true)" class="inline-flex items-center gap-1 text-xs font-bold bg-forest/15 hover:bg-forest hover:text-white text-forest px-3 py-1 rounded-full border border-dashed border-forest/50 transition cursor-pointer" title="Añadir o gestionar viñetas">
+                            <i class="fa-solid fa-plus text-[10px]"></i> Viñeta
+                       </button>`
+                    : '';
+
+                const amenitiesBlockHTML = (amenityPills || isAdminMode)
+                    ? `<div class="flex flex-wrap gap-2">${amenityPills}${addAmenityInlineBtn}</div>`
+                    : '';
+
+                const pax1Usd = getRoom1PaxPrice(room, season);
+                const hasSpecialRates = pax1Usd !== null && pax1Usd > 0;
                 const specialRatesHTML = hasSpecialRates ? `
                     <div class="mb-4 p-3 rounded-2xl bg-terracotta/10 border border-terracotta/25 text-xs space-y-1">
                         <div class="font-bold text-terracotta uppercase tracking-wider text-[11px] flex items-center gap-1.5">
                             <i class="fa-solid fa-tags"></i> Tarifas Especiales ($ USD):
                         </div>
                         <div class="flex flex-wrap items-center justify-between gap-2 text-wood">
-                            ${room.price1Pax ? `<span>• <strong>Persona Única (1 PAX):</strong> $${Number(room.price1Pax).toFixed(2)} USD</span>` : ''}
-                            ${room.priceExpress ? `<span>• <strong>Express (2 PAX 3H):</strong> $${Number(room.priceExpress).toFixed(2)} USD</span>` : ''}
+                            <span>• <strong>Persona Única (1 PAX • -45%):</strong> $${pax1Usd.toFixed(2)} USD</span>
                         </div>
                     </div>
                 ` : '';
@@ -4551,9 +2930,7 @@ Lapso de Tiempo,Temporada,,,,,,
 
                             ${specialRatesHTML}
 
-                            <div class="flex flex-wrap gap-2">
-                                ${amenityPills}
-                            </div>
+                            ${amenitiesBlockHTML}
                         </div>
                     </div>
 
@@ -4568,9 +2945,7 @@ Lapso de Tiempo,Temporada,,,,,,
                 container.appendChild(card);
             });
 
-            if (prevSelected && Array.from(select.options).some(o => o.value === prevSelected)) {
-                select.value = prevSelected;
-            }
+            syncRoomSelectOptions();
         }
 
         function cycleRoomPhoto(roomIndex, direction) {
@@ -4743,7 +3118,7 @@ Lapso de Tiempo,Temporada,,,,,,
         // CONTROL MAESTRO (HOJA POSADA - USD) MODAL LOGIC
         // ==========================================
         function openControlMaestroModal() {
-            document.getElementById('cm-season-select').value = appState.masterParams.activeSeason || 'Alta';
+            document.getElementById('cm-season-select').value = appState.masterParams.activeSeason || 'Auto';
             document.getElementById('cm-deposit-input').value = appState.masterParams.depositPercent || 30;
             const gUrlInput = document.getElementById('cm-gsheet-url');
             if (gUrlInput) gUrlInput.value = appState.googleSheetUrl || '';
@@ -4768,6 +3143,10 @@ Lapso de Tiempo,Temporada,,,,,,
 
             appState.rooms.forEach((room, idx) => {
                 const activeUsd = getRoomPriceForSeason(room, season);
+                const pax1Usd = getRoom1PaxPrice(room, season);
+                const pax1CellHTML = pax1Usd !== null
+                    ? `<span class="inline-block font-bold text-terracotta bg-terracotta/10 px-2.5 py-1 rounded-lg" title="Calculado automáticamente (-45% sobre Temporada ${season})">$${pax1Usd.toFixed(2)} USD</span>`
+                    : `<span class="text-wood/40 font-semibold" title="Solo aplica para El Ático">n/a</span>`;
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td class="p-3 font-bold text-wood">${room.name}</td>
@@ -4784,10 +3163,7 @@ Lapso de Tiempo,Temporada,,,,,,
                         <input type="number" step="0.01" value="${room.priceLow ?? room.price}" onchange="updateRoomRateFromTable(${idx}, 'priceLow', this.value)" class="w-20 text-right font-semibold bg-parchment/70 border border-wood/20 rounded-lg py-1 px-2">
                     </td>
                     <td class="p-3 text-right">
-                        <input type="number" step="0.01" placeholder="n/a" value="${room.price1Pax !== null && room.price1Pax !== undefined ? room.price1Pax : ''}" onchange="updateRoomRateFromTable(${idx}, 'price1Pax', this.value)" class="w-20 text-right text-wood/80 bg-parchment/70 border border-wood/20 rounded-lg py-1 px-2">
-                    </td>
-                    <td class="p-3 text-right">
-                        <input type="number" step="0.01" placeholder="n/a" value="${room.priceExpress !== null && room.priceExpress !== undefined ? room.priceExpress : ''}" onchange="updateRoomRateFromTable(${idx}, 'priceExpress', this.value)" class="w-20 text-right text-wood/80 bg-parchment/70 border border-wood/20 rounded-lg py-1 px-2">
+                        ${pax1CellHTML}
                     </td>
                     <td class="p-3 text-right font-bold text-forest text-sm">$${Number(activeUsd).toFixed(2)} USD</td>
                 `;
@@ -4798,9 +3174,7 @@ Lapso de Tiempo,Temporada,,,,,,
         function updateRoomRateFromTable(roomIdx, field, rawVal) {
             const room = appState.rooms[roomIdx];
             if (!room) return;
-            if (field === 'price1Pax' || field === 'priceExpress') {
-                room[field] = rawVal === '' ? null : parseFloat(rawVal);
-            } else if (field === 'pax') {
+            if (field === 'pax') {
                 room.pax = parseInt(rawVal, 10) || 1;
             } else {
                 const num = parseFloat(rawVal);
@@ -4814,7 +3188,7 @@ Lapso de Tiempo,Temporada,,,,,,
             const seasonVal = document.getElementById('cm-season-select').value;
             const depositVal = parseFloat(document.getElementById('cm-deposit-input').value);
             appState.masterParams.activeSeason = seasonVal || 'Alta';
-            appState.masterParams.defaultSeasonVersion = 2;
+            appState.masterParams.defaultSeasonVersion = 3;
             if (!isNaN(depositVal) && depositVal > 0 && depositVal <= 100) {
                 appState.masterParams.depositPercent = depositVal;
             }
@@ -4916,9 +3290,105 @@ Lapso de Tiempo,Temporada,,,,,,
         }
 
         // ==========================================
+        // AMENITIES (VIÑETAS) HELPERS
+        // ==========================================
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function detectAmenityIcon(text) {
+            const lower = String(text || '').toLowerCase();
+            if (lower.includes('wi-fi') || lower.includes('wifi')) return 'fa-wifi';
+            if (lower.includes('agua')) return 'fa-shower';
+            if (lower.includes('chimenea') || lower.includes('calefacc') || lower.includes('cobija') || lower.includes('fogata')) return 'fa-fire';
+            if (lower.includes('desayuno') || lower.includes('café') || lower.includes('cafe')) return 'fa-mug-hot';
+            if (lower.includes('vista') || lower.includes('páramo') || lower.includes('paramo') || lower.includes('montaña')) return 'fa-mountain-sun';
+            if (lower.includes('cocina')) return 'fa-utensils';
+            if (lower.includes('estacionamiento') || lower.includes('parking')) return 'fa-car-side';
+            if (lower.includes('cama') || lower.includes('sobrado')) return 'fa-bed';
+            if (lower.includes('pax') || lower.includes('huésped') || lower.includes('persona')) return 'fa-user-group';
+            if (lower.includes('terraza') || lower.includes('jardín') || lower.includes('jardin')) return 'fa-tree';
+            if (lower.includes('silencio') || lower.includes('estrella')) return 'fa-moon';
+            if (lower.includes('mascota')) return 'fa-paw';
+            return 'fa-check';
+        }
+
+        function normalizeAmenityItem(am) {
+            if (am && typeof am === 'object') {
+                const text = String(am.text || '').trim();
+                const icon = am.icon && am.icon !== 'auto' ? am.icon : detectAmenityIcon(text);
+                return { text, icon };
+            }
+            const text = String(am || '').trim();
+            return { text, icon: detectAmenityIcon(text) };
+        }
+
+        function renderModalAmenities() {
+            const list = document.getElementById('edit-room-amenities-list');
+            if (!list) return;
+            if (!currentModalAmenities.length) {
+                list.innerHTML = '<span class="text-xs text-wood/50 italic">Sin viñetas. Añade una abajo o déjalo vacío si no deseas mostrar viñetas.</span>';
+                return;
+            }
+            list.innerHTML = currentModalAmenities.map((am, idx) => {
+                const item = normalizeAmenityItem(am);
+                return `<span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-white text-wood px-3 py-1.5 rounded-full border border-wood/15 shadow-sm">
+                    <i class="fa-solid ${item.icon} text-terracotta"></i>
+                    <span>${escapeHtml(item.text)}</span>
+                    <button type="button" onclick="removeModalAmenity(${idx})" class="ml-1 text-wood/50 hover:text-red-600 transition cursor-pointer" title="Eliminar viñeta">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </span>`;
+            }).join('');
+        }
+
+        function addModalAmenity() {
+            const textInput = document.getElementById('new-amenity-text');
+            const iconSelect = document.getElementById('new-amenity-icon');
+            const rawText = (textInput.value || '').trim();
+            if (!rawText) {
+                textInput.focus();
+                return;
+            }
+            const selectedIcon = iconSelect ? iconSelect.value : 'auto';
+            if (selectedIcon === 'auto') {
+                currentModalAmenities.push(rawText);
+            } else {
+                currentModalAmenities.push({ text: rawText, icon: selectedIcon });
+            }
+            textInput.value = '';
+            if (iconSelect) iconSelect.value = 'auto';
+            renderModalAmenities();
+            textInput.focus();
+        }
+
+        function removeModalAmenity(index) {
+            currentModalAmenities.splice(index, 1);
+            renderModalAmenities();
+        }
+
+        function clearModalAmenities() {
+            currentModalAmenities = [];
+            renderModalAmenities();
+        }
+
+        function removeRoomAmenityInline(roomId, amenityIndex) {
+            const room = appState.rooms.find(r => r.id === roomId);
+            if (!room || !Array.isArray(room.amenities)) return;
+            room.amenities.splice(amenityIndex, 1);
+            renderRooms();
+            saveAllChanges(false);
+            showToast('Viñeta eliminada.');
+        }
+
+        // ==========================================
         // ROOM MODAL MANAGEMENT
         // ==========================================
-        function openRoomModal(roomId = null) {
+        function openRoomModal(roomId = null, focusAmenity = false) {
             const modal = document.getElementById('room-modal');
             const titleEl = document.getElementById('room-modal-title');
             const idInput = document.getElementById('edit-room-id');
@@ -4927,12 +3397,15 @@ Lapso de Tiempo,Temporada,,,,,,
             const highInput = document.getElementById('edit-room-high');
             const midInput = document.getElementById('edit-room-mid');
             const lowInput = document.getElementById('edit-room-low');
-            const pax1Input = document.getElementById('edit-room-1pax');
-            const expInput = document.getElementById('edit-room-express');
+            const pax1Info = document.getElementById('edit-room-1pax-info');
             const badgeInput = document.getElementById('edit-room-badge');
             const capInput = document.getElementById('edit-room-capacity');
             const descInput = document.getElementById('edit-room-desc');
-            const amenInput = document.getElementById('edit-room-amenities');
+            const newAmenText = document.getElementById('new-amenity-text');
+            const newAmenIcon = document.getElementById('new-amenity-icon');
+
+            if (newAmenText) newAmenText.value = '';
+            if (newAmenIcon) newAmenIcon.value = 'auto';
 
             if (roomId) {
                 const room = appState.rooms.find(r => r.id === roomId);
@@ -4944,12 +3417,11 @@ Lapso de Tiempo,Temporada,,,,,,
                 highInput.value = room.priceHigh ?? room.price ?? 35;
                 midInput.value = room.priceMid ?? room.price ?? 28;
                 lowInput.value = room.priceLow ?? room.price ?? 22;
-                pax1Input.value = (room.price1Pax !== null && room.price1Pax !== undefined) ? room.price1Pax : '';
-                expInput.value = (room.priceExpress !== null && room.priceExpress !== undefined) ? room.priceExpress : '';
+                if (pax1Info) pax1Info.classList.toggle('hidden', !isAticoRoom(room));
                 badgeInput.value = room.badge || '';
                 capInput.value = room.capacity || '';
                 descInput.value = room.description || '';
-                amenInput.value = (room.amenities || []).join(', ');
+                currentModalAmenities = JSON.parse(JSON.stringify(room.amenities || []));
                 currentModalPhotos = [...(room.photos || [])];
             } else {
                 titleEl.textContent = 'Nueva Categoría de Habitación';
@@ -4959,19 +3431,22 @@ Lapso de Tiempo,Temporada,,,,,,
                 highInput.value = 35;
                 midInput.value = 28;
                 lowInput.value = 22;
-                pax1Input.value = '';
-                expInput.value = '';
+                if (pax1Info) pax1Info.classList.add('hidden');
                 badgeInput.value = 'Confort Andino';
                 capInput.value = 'Hasta 3 Huéspedes • Ambiente Cálido';
                 descInput.value = 'Habitación acogedora equipada con cobijas, agua caliente las 24 horas y vista a la montaña.';
-                amenInput.value = 'Wi-Fi, Agua caliente 24/7, Cobijas, Estacionamiento';
+                currentModalAmenities = ['Wi-Fi', 'Agua caliente 24/7', 'Cobijas', 'Estacionamiento'];
                 currentModalPhotos = [
                     'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=900&q=80'
                 ];
             }
 
+            renderModalAmenities();
             renderModalPhotoThumbnails();
             modal.classList.remove('hidden');
+            if (focusAmenity && newAmenText) {
+                setTimeout(() => newAmenText.focus(), 100);
+            }
         }
 
         function closeRoomModal() {
@@ -5024,12 +3499,16 @@ Lapso de Tiempo,Temporada,,,,,,
 
         function saveRoomFromModal(event) {
             event.preventDefault();
+            // Si el usuario escribió una viñeta y pulsó Guardar directamente, añadirla automáticamente
+            const pendingAmenText = (document.getElementById('new-amenity-text')?.value || '').trim();
+            if (pendingAmenText) {
+                addModalAmenity();
+            }
+
             const id = document.getElementById('edit-room-id').value;
             const pHigh = Number(document.getElementById('edit-room-high').value);
             const pMid = Number(document.getElementById('edit-room-mid').value);
             const pLow = Number(document.getElementById('edit-room-low').value);
-            const val1Pax = document.getElementById('edit-room-1pax').value;
-            const valExp = document.getElementById('edit-room-express').value;
 
             const roomObj = {
                 id: id || 'room-' + Date.now(),
@@ -5039,12 +3518,10 @@ Lapso de Tiempo,Temporada,,,,,,
                 priceMid: pMid,
                 priceLow: pLow,
                 price: pMid,
-                price1Pax: val1Pax !== '' ? Number(val1Pax) : null,
-                priceExpress: valExp !== '' ? Number(valExp) : null,
                 capacity: document.getElementById('edit-room-capacity').value.trim(),
                 badge: document.getElementById('edit-room-badge').value.trim(),
                 description: document.getElementById('edit-room-desc').value.trim(),
-                amenities: document.getElementById('edit-room-amenities').value.split(',').map(s => s.trim()).filter(Boolean),
+                amenities: JSON.parse(JSON.stringify(currentModalAmenities)),
                 photos: currentModalPhotos.length ? currentModalPhotos : ['https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=900&q=80'],
                 activePhotoIndex: 0
             };
@@ -5204,7 +3681,7 @@ Lapso de Tiempo,Temporada,,,,,,
             document.getElementById('setting-whatsapp').value = appState.whatsappNumber;
             document.getElementById('setting-show-promo').checked = appState.showPromo;
             const seasonSel = document.getElementById('setting-default-season');
-            if (seasonSel) seasonSel.value = (appState.masterParams && appState.masterParams.activeSeason) || 'Alta';
+            if (seasonSel) seasonSel.value = (appState.masterParams && appState.masterParams.activeSeason) || 'Auto';
             document.getElementById('settings-modal').classList.remove('hidden');
         }
         function closeSettingsModal() {
@@ -5218,7 +3695,7 @@ Lapso de Tiempo,Temporada,,,,,,
             const seasonSel = document.getElementById('setting-default-season');
             if (seasonSel && seasonSel.value) {
                 appState.masterParams.activeSeason = seasonSel.value;
-                appState.masterParams.defaultSeasonVersion = 2;
+                appState.masterParams.defaultSeasonVersion = 3;
                 guestSelectedSeason = null;
             }
             applyStateToDOM();
@@ -5245,44 +3722,54 @@ Lapso de Tiempo,Temporada,,,,,,
         // Booking Quote Calculator & WhatsApp Integration
         function calculateCurrentBookingDetails() {
             const roomSelect = document.getElementById('room-select');
-            const guestCountVal = document.getElementById('guest-count').value;
+            const guestCount = getSelectedGuestCount();
             const checkInVal = document.getElementById('check-in').value;
             const checkOutVal = document.getElementById('check-out').value;
 
             const room = appState.rooms.find(r => r.id === roomSelect.value) || appState.rooms[0];
-            const season = getEffectiveSeason();
+            const seasonInfo = getBookingSeasonInfo();
+            const season = seasonInfo.appliedSeason;
             const depositPct = Number(appState.masterParams.depositPercent || 30);
 
             let nights = 1;
             if (checkInVal && checkOutVal) {
-                const d1 = new Date(checkInVal);
-                const d2 = new Date(checkOutVal);
+                const d1 = new Date(checkInVal + 'T00:00:00');
+                const d2 = new Date(checkOutVal + 'T00:00:00');
                 const diff = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
                 if (diff > 0) nights = diff;
             }
 
             let nightlyUsd = room ? getRoomPriceForSeason(room, season) : 28;
-            let rateLabel = `Temporada ${season}`;
+            let regularNightlyUsd = room ? getRoomPriceForSeason(room, seasonInfo.checkInSeason) : nightlyUsd;
+            let rateLabel = seasonInfo.isEarlyBird
+                ? `Temporada ${season} (congelada por reserva anticipada)`
+                : `Temporada ${season}`;
 
-            if (room && guestCountVal.includes('1 Huésped') && room.price1Pax) {
-                nightlyUsd = Number(room.price1Pax);
-                rateLabel = 'Tarifa Persona Única (1 PAX -45%)';
-            } else if (room && guestCountVal.includes('Express') && room.priceExpress) {
-                nightlyUsd = Number(room.priceExpress);
-                nights = 1;
-                rateLabel = 'Tarifa Express (2 PAX 3H -60%)';
+            const pax1Usd = getRoom1PaxPrice(room, season);
+            if (room && guestCount === 1 && pax1Usd !== null) {
+                nightlyUsd = pax1Usd;
+                regularNightlyUsd = getRoom1PaxPrice(room, seasonInfo.checkInSeason) ?? regularNightlyUsd;
+                rateLabel = seasonInfo.isEarlyBird
+                    ? `1 PAX (-45% sobre T. ${season} congelada por reserva anticipada)`
+                    : `Tarifa Persona Única (1 PAX -45% sobre T. ${season})`;
             }
 
             const totalUsd = nightlyUsd * nights;
+            const regularTotalUsd = regularNightlyUsd * nights;
+            const savingsUsd = Math.max(0, regularTotalUsd - totalUsd);
             const depositUsd = (totalUsd * depositPct) / 100;
 
             return {
                 room,
                 nights,
                 season,
+                todaySeason: seasonInfo.todaySeason,
+                checkInSeason: seasonInfo.checkInSeason,
+                isEarlyBird: seasonInfo.isEarlyBird,
                 rateLabel,
                 nightlyUsd,
                 totalUsd,
+                savingsUsd,
                 depositPct,
                 depositUsd
             };
@@ -5296,6 +3783,18 @@ Lapso de Tiempo,Temporada,,,,,,
             document.getElementById('quote-total-usd').textContent = `$${q.totalUsd.toFixed(2)} USD`;
             document.getElementById('quote-deposit-pct').textContent = q.depositPct;
             document.getElementById('quote-deposit-usd').textContent = `$${q.depositUsd.toFixed(2)} USD`;
+
+            const earlyBadge = document.getElementById('quote-earlybird-badge');
+            const earlyText = document.getElementById('quote-earlybird-text');
+            if (earlyBadge && earlyText) {
+                if (q.isEarlyBird) {
+                    const savingsPart = q.savingsUsd > 0 ? ` (ahorras $${q.savingsUsd.toFixed(2)} USD en tu estadía)` : '';
+                    earlyText.textContent = `¡Beneficio por reserva anticipada! Por reservar hoy en Temporada ${q.todaySeason}, congelas el precio de T. ${q.season} para tu viaje en Temporada ${q.checkInSeason}${savingsPart}.`;
+                    earlyBadge.classList.remove('hidden');
+                } else {
+                    earlyBadge.classList.add('hidden');
+                }
+            }
         }
 
         function openDirectWhatsApp(customMessage) {
@@ -5305,6 +3804,19 @@ Lapso de Tiempo,Temporada,,,,,,
         }
 
         function selectRoomAndBook(roomId) {
+            const room = appState.rooms.find(r => r.id === roomId);
+            const guestCountEl = document.getElementById('guest-count');
+            if (guestCountEl) {
+                const guestCount = getSelectedGuestCount();
+                if (
+                    (guestCount === 1 && !isAticoRoom(room)) ||
+                    (guestCount >= 4 && isAticoRoom(room)) ||
+                    (guestCount === 6 && !isEstudioFrontalRoom(room))
+                ) {
+                    guestCountEl.value = '2 Huéspedes';
+                }
+            }
+            syncRoomSelectOptions();
             const select = document.getElementById('room-select');
             select.value = roomId;
             updateBookingQuote();
@@ -5321,12 +3833,18 @@ Lapso de Tiempo,Temporada,,,,,,
             const notes = document.getElementById('guest-notes').value.trim();
             const q = calculateCurrentBookingDetails();
 
+            const earlyBirdLine = q.isEarlyBird
+                ? `🎉 *Reserva Anticipada:* Tarifa congelada de Temporada ${q.season} para estadía en Temporada ${q.checkInSeason}` +
+                  (q.savingsUsd > 0 ? ` (ahorro de $${q.savingsUsd.toFixed(2)} USD)` : '') + `\n`
+                : '';
+
             const message = `🏔️ *Nueva Solicitud de Reserva - Posada Casa del Frío*\n\n` +
                             `👤 *Huésped:* ${name}\n` +
                             `🛏️ *Habitación:* ${q.room ? q.room.name : 'Por definir'}\n` +
                             `👥 *Modalidad / Huéspedes:* ${guests}\n` +
                             `📅 *Entrada:* ${checkIn} | *Salida:* ${checkOut} (${q.nights} noche/s)\n` +
                             `📊 *Tarifa Aplicada:* $${q.nightlyUsd.toFixed(2)} USD/noche (${q.rateLabel})\n` +
+                            earlyBirdLine +
                             `💵 *Total Estadía:* $${q.totalUsd.toFixed(2)} USD\n` +
                             `✅ *Abono para Confirmar (${q.depositPct}%):* $${q.depositUsd.toFixed(2)} USD\n` +
                             (notes ? `📝 *Notas:* ${notes}\n\n` : `\n`) +
@@ -5451,178 +3969,5 @@ Lapso de Tiempo,Temporada,,,,,,
 
         window.onload = initApp;
     </script>
-
-
-      <script>
-        (function() {
-          // The root element's background fills the whole page. As in CSS,
-          // the body's background is used when the root element has none.
-          function getPageBackgroundColor() {
-            var docStyle = window.getComputedStyle(document.documentElement);
-            var color = docStyle.backgroundColor;
-            if ((color === 'rgba(0, 0, 0, 0)' || color === 'transparent') &&
-                docStyle.backgroundImage === 'none' && document.body) {
-              color = window.getComputedStyle(document.body).backgroundColor;
-            }
-            return color || '';
-          }
-
-          var lastReportedColor = '';
-          function reportBackgroundColor() {
-            try {
-              var color = getPageBackgroundColor();
-              if (color === lastReportedColor) return;
-              lastReportedColor = color;
-              window.parent.postMessage({
-                type: 'ATARI_CODE_EMBED_BACKGROUND_COLOR',
-                backgroundColor: color
-              }, '*');
-            } catch (e) {}
-          }
-
-          // The page background usually changes through an attribute on html
-          // or body (for example a theme class), a style sheet in head, or the
-          // system color scheme.
-          if (typeof MutationObserver !== 'undefined') {
-            var observer = new MutationObserver(reportBackgroundColor);
-            observer.observe(document.documentElement, {attributes: true});
-            if (document.body) {
-              observer.observe(document.body, {attributes: true});
-            }
-            if (document.head) {
-              observer.observe(document.head, {
-                attributes: true,
-                childList: true,
-                subtree: true,
-                characterData: true
-              });
-            }
-          }
-          var colorSchemeQuery =
-              window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
-          if (colorSchemeQuery && colorSchemeQuery.addEventListener) {
-            colorSchemeQuery.addEventListener('change', reportBackgroundColor);
-          }
-          window.addEventListener('load', reportBackgroundColor);
-          window.addEventListener('transitionend', reportBackgroundColor);
-          window.addEventListener('animationend', reportBackgroundColor);
-          reportBackgroundColor();
-        })();
-      </script>
-    
-      <script>
-        (function() {
-          // The root element's background fills the whole page. As in CSS,
-          // the body's background is used when the root element has none.
-          function getPageBackgroundColor() {
-            var docStyle = window.getComputedStyle(document.documentElement);
-            var color = docStyle.backgroundColor;
-            if ((color === 'rgba(0, 0, 0, 0)' || color === 'transparent') &&
-                docStyle.backgroundImage === 'none' && document.body) {
-              color = window.getComputedStyle(document.body).backgroundColor;
-            }
-            return color || '';
-          }
-
-          var lastReportedColor = '';
-          function reportBackgroundColor() {
-            try {
-              var color = getPageBackgroundColor();
-              if (color === lastReportedColor) return;
-              lastReportedColor = color;
-              window.parent.postMessage({
-                type: 'ATARI_CODE_EMBED_BACKGROUND_COLOR',
-                backgroundColor: color
-              }, '*');
-            } catch (e) {}
-          }
-
-          // The page background usually changes through an attribute on html
-          // or body (for example a theme class), a style sheet in head, or the
-          // system color scheme.
-          if (typeof MutationObserver !== 'undefined') {
-            var observer = new MutationObserver(reportBackgroundColor);
-            observer.observe(document.documentElement, {attributes: true});
-            if (document.body) {
-              observer.observe(document.body, {attributes: true});
-            }
-            if (document.head) {
-              observer.observe(document.head, {
-                attributes: true,
-                childList: true,
-                subtree: true,
-                characterData: true
-              });
-            }
-          }
-          var colorSchemeQuery =
-              window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
-          if (colorSchemeQuery && colorSchemeQuery.addEventListener) {
-            colorSchemeQuery.addEventListener('change', reportBackgroundColor);
-          }
-          window.addEventListener('load', reportBackgroundColor);
-          window.addEventListener('transitionend', reportBackgroundColor);
-          window.addEventListener('animationend', reportBackgroundColor);
-          reportBackgroundColor();
-        })();
-      </script>
-    
-      <script>
-        (function() {
-          // The root element's background fills the whole page. As in CSS,
-          // the body's background is used when the root element has none.
-          function getPageBackgroundColor() {
-            var docStyle = window.getComputedStyle(document.documentElement);
-            var color = docStyle.backgroundColor;
-            if ((color === 'rgba(0, 0, 0, 0)' || color === 'transparent') &&
-                docStyle.backgroundImage === 'none' && document.body) {
-              color = window.getComputedStyle(document.body).backgroundColor;
-            }
-            return color || '';
-          }
-
-          var lastReportedColor = '';
-          function reportBackgroundColor() {
-            try {
-              var color = getPageBackgroundColor();
-              if (color === lastReportedColor) return;
-              lastReportedColor = color;
-              window.parent.postMessage({
-                type: 'ATARI_CODE_EMBED_BACKGROUND_COLOR',
-                backgroundColor: color
-              }, '*');
-            } catch (e) {}
-          }
-
-          // The page background usually changes through an attribute on html
-          // or body (for example a theme class), a style sheet in head, or the
-          // system color scheme.
-          if (typeof MutationObserver !== 'undefined') {
-            var observer = new MutationObserver(reportBackgroundColor);
-            observer.observe(document.documentElement, {attributes: true});
-            if (document.body) {
-              observer.observe(document.body, {attributes: true});
-            }
-            if (document.head) {
-              observer.observe(document.head, {
-                attributes: true,
-                childList: true,
-                subtree: true,
-                characterData: true
-              });
-            }
-          }
-          var colorSchemeQuery =
-              window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
-          if (colorSchemeQuery && colorSchemeQuery.addEventListener) {
-            colorSchemeQuery.addEventListener('change', reportBackgroundColor);
-          }
-          window.addEventListener('load', reportBackgroundColor);
-          window.addEventListener('transitionend', reportBackgroundColor);
-          window.addEventListener('animationend', reportBackgroundColor);
-          reportBackgroundColor();
-        })();
-      </script>
-    
 
 </body></html>
